@@ -9,6 +9,7 @@ import './info/drawer.js';
 import './info/balance.js';
 import './info/site.js';
 import './studio/index.js';
+import './library/view.js';
 
 const timers = [];
 function setLive(ok) { $('liveDot').classList.toggle('on', ok); $('liveText').textContent = ok ? 'live' : 'reconnecting…'; }

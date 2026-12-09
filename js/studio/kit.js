@@ -13,6 +13,7 @@ import { ROLES } from './roles.js';
 
 export let pads = [], selPad = 0, candidates = [], kitBusy = false, widen = false, kitFor = -1;
 export const selectPad = i => { selPad = i; };
+export const setPads = ps => { pads = ps; candidates = []; kitFor = gen; };   // a saved kit replaces the live one (and stops ensureKit rebuilding it)
 export function resetKit() { pads = []; candidates = []; kitFor = -1; }
 // Build the kit once per pin, the first time the Kit tab is shown.
 export function ensureKit() { if (kitFor !== gen) { kitFor = gen; buildKit(); } }

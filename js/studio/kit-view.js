@@ -22,10 +22,11 @@ export function renderPads() {
     b.addEventListener('dragover', e => { if (e.dataTransfer.types.includes('text/x-biophony')) { e.preventDefault(); b.classList.add('drop'); } });
     b.addEventListener('dragleave', () => b.classList.remove('drop'));
     b.addEventListener('drop', e => { e.preventDefault(); b.classList.remove('drop'); const s = pool.find(x => x.id === e.dataTransfer.getData('text/x-biophony')); if (s) { selectPad(i); swapPad(i, s); } });
-    return b;
+    return h('div', { class: 'pad-wrap' }, b, h('span', { class: 'pad-heart', role: 'button', tabindex: '0', 'data-i': i, 'aria-pressed': 'false', 'aria-label': 'Like this sound', title: 'Like: keep this sound in your Library' }, '♡'));
   }));
   requestAnimationFrame(() => el.querySelectorAll('.pad-wave').forEach((cv, i) => drawWave(cv, pads[i].slice, { color: COL(pads[i].snd.cls) })));
   renderSeq();
+  window.dispatchEvent(new CustomEvent('biophony:pads'));
 }
 export function renderPadsMeta() {
   document.querySelectorAll('.pad').forEach((b, i) => { const p = pads[i]; if (!p) return; b.querySelector('.pad-meta').textContent = padMeta(p) + (p.tx > 1 ? ' · bat ×10' : ''); drawWave(b.querySelector('.pad-wave'), p.slice, { color: COL(p.snd.cls) }); });

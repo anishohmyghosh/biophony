@@ -47,6 +47,7 @@ export function mutate() {
 }
 export const stepDur = () => 60 / bpm / 4;
 export const setTempo = v => { bpm = v; }, setSwing = v => { swing = v; };
+export function setPattern(p, n) { pattern = p; notes = n; }
 export function clearPattern() { pattern = ROLES.map(() => Array(STEPS).fill(0)); notes = ROLES.map(() => Array(STEPS).fill(0)); }
 export const gateFor = i => ROLES[i].k === 'ohat' ? stepDur() * 1.6 : ROLES[i].steps ? stepDur() * ROLES[i].steps : undefined;
 export function scheduleStep(j, t, b = bar, c, dest) { pattern.forEach((row, i) => { if (row[j] && pads[i] && audible(i) && !(ROLES[i].bar4 && b % 4)) trigger(pads[i], t, row[j], gateFor(i), c, dest, notes[i][j]); }); }
