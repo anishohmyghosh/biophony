@@ -565,3 +565,5 @@ body { background: radial-gradient(120% 80% at 70% -10%, #11291d 0%, var(--bg) 5
 .pad-role::before { display: none; }
 .pad-role kbd { margin: 0; }
 .lv-head h2 { margin-top: 0; }
+/* the animal fades out from the top-right corner of the pad, not from a vertical edge */
+.pad-img { width: 100%; opacity: .55; -webkit-mask-image: radial-gradient(circle at 100% 0%, #000 0%, rgba(0,0,0,.55) 38%, transparent 78%); mask-image: radial-gradient(circle at 100% 0%, #000 0%, rgba(0,0,0,.55) 38%, transparent 78%); }
