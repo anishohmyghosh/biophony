@@ -192,7 +192,7 @@ function showBed() {
         h('button', { class: 'btn', onclick: () => save(new Blob([wav(r.buf, r.bits)], { type: 'audio/wav' }), name + '.wav') }, `⤓ WAV · ${r.buf.sampleRate / 1000} kHz / ${r.bits}-bit`),
         h('button', { class: 'btn ghost', onclick: () => save(new Blob([`${name}\n${r.L} s · ${r.buf.numberOfChannels === 2 ? 'stereo' : 'mono'} · ${r.buf.sampleRate} Hz\nMics: ${r.mics.join(', ')}\n\nClips used (offset in file → source):\n${r.used.map(u => `${u.t.toFixed(1)} s → ${credit(u.c)}`).join('\n') || 'Live Orcasound hydrophone stream (orcasound.net)'}\n\n${r.used.length ? LICENSE : 'Orcasound audio: credit Orcasound (orcasound.net); check their terms before commercial use.'}\n`], { type: 'text/plain' }), name + '_credits.txt') }, 'Credits & cue sheet')),
       h('p', { class: 'hint' }, `${r.L} s ${r.buf.numberOfChannels === 2 ? 'stereo' : 'mono'} from ${r.mics.join(', ') || 'the selected mics'}. `, species.length ? `Heard in it: ${species.slice(0, 8).join(', ')}${species.length > 8 ? ` and ${species.length - 8} more` : ''}.` : '', r.short ? ' Some clips repeat.' : '')));
-  requestAnimationFrame(() => drawWave(cv, r.buf, { color: '#78d6c0' }));
+  requestAnimationFrame(() => drawWave(cv, r.buf, { color: '#d9a54a' }));
 }
 
 export function resetRecorder() { micScoreFor = -1; recMics.clear(); recResult = null; }

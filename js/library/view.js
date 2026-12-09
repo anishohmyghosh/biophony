@@ -78,7 +78,7 @@ function buildShell() {
   const v = $('libView');
   v.append(h('div', { class: 'lv-inner' },
     h('header', { class: 'lv-head' },
-      h('div', {}, h('p', { class: 'kicker' }, 'Library'), h('h2', {}, 'What you’ve kept'), h('p', { class: 'lv-sub' }, 'Saved in this browser only. Back it up now and then so it travels with you.')),
+      h('div', {}, h('h2', {}, 'What you’ve kept'), h('p', { class: 'lv-sub' }, 'Saved in this browser only. Back it up now and then so it travels with you.')),
       h('div', { class: 'lv-tools' },
         h('input', { type: 'search', id: 'lvQ', placeholder: 'Search name, species or place', 'aria-label': 'Search the library', oninput: e => { q = e.target.value.toLowerCase(); renderGrid(); } }),
         h('button', { class: 'btn ghost sm', id: 'lvFav', 'aria-pressed': 'false', onclick: e => { favOnly = !favOnly; e.currentTarget.setAttribute('aria-pressed', favOnly); renderGrid(); } }, '♥ Favorites'),

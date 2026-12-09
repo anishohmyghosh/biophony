@@ -9,9 +9,9 @@ function sizeCv(cv) { const r = cv.getBoundingClientRect(), dpr = Math.min(2, de
 export function drawWave(cv, buf, opts = {}) {
   const dpr = sizeCv(cv), g = cv.getContext('2d'), W = cv.width, H = cv.height, x = mono(buf), n = x.length, a = opts.from ?? 0, b = opts.to ?? n;
   g.clearRect(0, 0, W, H);
-  if (opts.hl) { g.fillStyle = 'rgba(120,214,192,.14)'; g.fillRect(((opts.hl[0] - a) / (b - a)) * W, 0, ((opts.hl[1] - opts.hl[0]) / (b - a)) * W, H); }
+  if (opts.hl) { g.fillStyle = 'rgba(217,165,74,.14)'; g.fillRect(((opts.hl[0] - a) / (b - a)) * W, 0, ((opts.hl[1] - opts.hl[0]) / (b - a)) * W, H); }
   if (opts.call) { g.fillStyle = 'rgba(227,183,101,.10)'; g.fillRect(((opts.call[0] - a) / (b - a)) * W, 0, ((opts.call[1] - opts.call[0]) / (b - a)) * W, H); }
-  g.fillStyle = opts.color || '#78d6c0';
+  g.fillStyle = opts.color || '#d9a54a';
   const per = (b - a) / W;
   let pk = 1e-6; for (let i = a; i < b; i += Math.max(1, ((b - a) / 4000) | 0)) pk = Math.max(pk, Math.abs(x[i] || 0));
   const gain = Math.min(3000, 0.95 / pk);
@@ -26,7 +26,7 @@ export function drawPeaks(cv, peaks, opts = {}) {
   if (opts.call) { g.fillStyle = 'rgba(227,183,101,.13)'; g.fillRect(opts.call[0] * W, 0, (opts.call[1] - opts.call[0]) * W, H); }
   let pk = 1e-6; for (const v of peaks) pk = Math.max(pk, Math.abs(v));
   const gain = Math.min(3000, 0.95 / pk);
-  g.fillStyle = opts.color || '#78d6c0';
+  g.fillStyle = opts.color || '#d9a54a';
   for (let px = 0; px < W; px++) { const i = Math.min(P - 1, Math.floor(px / W * P)), mn = peaks[2 * i], mx = peaks[2 * i + 1]; g.fillRect(px, H / 2 - mx * gain * H * 0.48, 1, Math.max(1, (mx - mn) * gain * H * 0.48)); }
 }
 
@@ -109,7 +109,7 @@ export function meterLoop() {
     if (dP > hold || now - holdT > 1200) { hold = dP; holdT = now; }
     const W = cv.width = cv.clientWidth * 2, H = cv.height = cv.clientHeight * 2, g = cv.getContext('2d');
     g.fillStyle = '#0a1415'; g.fillRect(0, 0, W, H);
-    const gr = g.createLinearGradient(0, 0, W, 0); gr.addColorStop(0, '#2aa98b'); gr.addColorStop(0.75, '#78d6c0'); gr.addColorStop(0.9, '#e3b765'); gr.addColorStop(1, '#d4683f');
+    const gr = g.createLinearGradient(0, 0, W, 0); gr.addColorStop(0, '#2aa98b'); gr.addColorStop(0.75, '#d9a54a'); gr.addColorStop(0.9, '#e3b765'); gr.addColorStop(1, '#d4683f');
     g.fillStyle = gr; g.globalAlpha = 0.45; g.fillRect(0, 0, toX(dP) * W, H); g.globalAlpha = 1; g.fillRect(0, H * 0.25, toX(dR) * W, H * 0.5);
     g.fillStyle = '#e9efe9'; g.fillRect(toX(hold) * W - 2, 0, 3, H);
     $('meterV').textContent = hold > -60 ? `${hold.toFixed(1)} dB` : '–∞';

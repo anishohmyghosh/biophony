@@ -91,6 +91,14 @@ function setDetails(open) {
 }
 $('edToggle').addEventListener('click', () => setDetails($('editor').hidden));
 try { if (localStorage.getItem('biophony-details') === '1') setDetails(true); } catch { }
+// Wide studio: the sound editor is a permanent third column. Narrow: it folds under the pads as before.
+const savedOpen = () => { try { return localStorage.getItem('biophony-details') === '1'; } catch { return false; } };
+new ResizeObserver(([e]) => {
+  const wide = e.contentRect.width >= 900;
+  $('st-kit').classList.toggle('wide', wide);
+  if (wide && $('editor').hidden) { $('editor').hidden = false; requestAnimationFrame(renderEditor); }
+  else if (!wide && !savedOpen() && !$('editor').hidden) $('editor').hidden = true;
+}).observe(document.querySelector('.studio'));
 $('kGen').addEventListener('click', () => generate($('kStyle').value));
 $('kStyle').addEventListener('change', () => generate($('kStyle').value));
 $('kMut').addEventListener('click', mutate);

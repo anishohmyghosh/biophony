@@ -14,6 +14,7 @@ export function renderPads() {
   const el = $('pads');
   el.replaceChildren(...pads.map((p, i) => {
     const b = h('button', { class: 'pad' + (i === selPad ? ' sel' : '') + (p.role.tonal ? ' tonal' : ''), 'data-i': i, style: `--c:${COL(p.snd.cls)}`, title: `${p.role.name}: ${p.snd.sp.commonName}. Key ${p.role.key}` },
+      p.snd.sp.thumbnailUrl && h('img', { class: 'pad-img', src: p.snd.sp.thumbnailUrl, alt: '', loading: 'lazy', draggable: 'false', onerror: e => e.target.remove() }),
       h('span', { class: 'pad-role' }, p.role.name, h('kbd', {}, p.role.key)),
       h('span', { class: 'pad-sp' }, p.snd.sp.commonName),
       h('span', { class: 'pad-meta' }, padMeta(p), p.tx > 1 ? ' · bat ×10' : ''),
