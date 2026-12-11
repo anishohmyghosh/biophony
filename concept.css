@@ -162,3 +162,4 @@ details.pop { position: relative; } details.pop > summary { list-style: none; cu
 .lv-thumb { width: 96px; height: 66px; } .lv-txt h3 { font-size: 1.08rem; } .lv-txt p { font-size: .8rem; }
 .lv-foot { padding: 10px 12px; border: 1px solid var(--line); border-radius: 11px; justify-content: flex-start; gap: 14px; }
 @media (max-width: 860px) { .lv-list .lv-row { grid-template-columns: 38px minmax(0, 1fr) 32px 38px; } }
+#clsChips, #lvCls { grid-template-columns: repeat(4, auto); } #clsChips .chip, #lvCls .chip { padding: 6px 4px; }
