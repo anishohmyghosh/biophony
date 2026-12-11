@@ -11,6 +11,7 @@ import { generate, mutes, pattern, solos, togglePlay } from './sequencer.js';
 import { NOTE, clamp, pick } from './util.js';
 import { ROLES } from './roles.js';
 
+export const filter = { fn: null };   // set by the Discover side panel
 export let pads = [], selPad = 0, candidates = [], kitBusy = false, widen = false, kitFor = -1;
 export const selectPad = i => { selPad = i; };
 export const setPads = ps => { pads = ps; candidates = []; kitFor = gen; };   // a saved kit replaces the live one (and stops ensureKit rebuilding it)
@@ -80,7 +81,9 @@ export async function buildKit() {
     if (pool.length < 3) { st.textContent = 'Not enough recordings near this pin. Try a busier area, or more mics.'; return; }
     // distinct species first (rarer groups up front), then everything else
     const bySp = new Map(), rest = [];
-    for (const s of [...pool].sort(() => Math.random() - 0.5)) { if (bySp.has(s.sp.id)) rest.push(s); else bySp.set(s.sp.id, s); }
+    const wanted = filter.fn ? pool.filter(filter.fn) : pool;
+    for (const s of [...(wanted.length >= 8 ? wanted : pool)].sort(() => Math.random() - 0.5)) { if (bySp.has(s.sp.id)) rest.push(s); else bySp.set(s.sp.id, s); }
+    const narrowed = filter.fn && wanted.length < 8;
     const order = [...[...bySp.values()].filter(s => s.cls !== 'bird').slice(0, 4), ...[...bySp.values()].filter(s => s.cls === 'bird'), ...rest];
     const good = [], noisy = []; let tried = 0;
     for (let i = 0; i < order.length && (good.length < 14 || new Set(good.map(c => c.snd.sp.id)).size < 8) && tried < 44; i += 4) {
@@ -95,12 +98,13 @@ export async function buildKit() {
     const cands = good.length >= 8 ? good : [...good, ...noisy.sort((a, b) => b.ins.snr - a.ins.snr)].slice(0, Math.max(8, good.length));
     if (cands.length < 3) { st.textContent = 'The recordings near this pin are too quiet or noisy for a kit. Try a busier area, or more mics.'; return; }
     candidates = cands;
-    pads = assign(cands);
+    const kept = pads.map(x => x.locked ? x : null);
+    pads = assign(cands).map((x, i) => kept[i] || x);
     selPad = 0;
     renderKey(); renderPads(); renderEditor();
     if (!pattern.some(r => r.some(Boolean))) generate($('kStyle').value);
     const nTonal = pads.filter(p => p.m0 != null).length;
-    st.textContent = `Kit from ${new Set(pads.map(p => p.snd.sp.id)).size} species near ${region.label}. ${nTonal} tonal call${nTonal === 1 ? '' : 's'} tuned to ${NOTE[key.root]} ${key.scale}${good.length < 8 ? ', some recordings are noisy here' : ''}. Press space to play.`;
+    st.textContent = `Kit from ${new Set(pads.map(p => p.snd.sp.id)).size} species near ${region.label}. ${nTonal} tonal call${nTonal === 1 ? '' : 's'} tuned to ${NOTE[key.root]} ${key.scale}${good.length < 8 ? ', some recordings are noisy here' : ''}. Press space to play.${narrowed ? ' Too few recordings match your filters here, so all are included.' : ''}`;
   } catch (e) { st.textContent = 'Could not build a kit: ' + e.message; }
   finally { kitBusy = false; if (widen && g === gen) { widen = false; if (!expandPin()) { markWidened(); if (tab === 'kit') { kitFor = gen; buildKit(); } else kitFor = -1; } } widen = false; }
 }
@@ -120,7 +124,7 @@ export async function swapPad(i, snd) {
       if (!c) { st.textContent = 'No more clean sounds near this pin.'; return; }
     }
   }
-  const keep = { gain: p.gain, A: p.A, D: p.D, S: p.S, R: p.R, hp: p.hp, lp: p.lp, body: p.body };
+  const keep = { locked: p.locked, mix: p.mix, gain: p.gain, A: p.A, D: p.D, S: p.S, R: p.R, hp: p.hp, lp: p.lp, body: p.body };
   pads[i] = Object.assign(padFrom(p.role, c), keep);
   renderPads(); renderEditor(); trigger(pads[i], audioCtx().currentTime + 0.01);
   st.textContent = `${p.role.name} is now ${c.snd.sp.commonName}${p.role.tonal && pads[i].m0 == null ? ' (not tonal, so it plays untuned)' : ''}.`;
@@ -147,11 +151,13 @@ export const audible = i => !mutes[i] && (!solos.some(Boolean) || solos[i]);
 export function trigger(p, when, vel = 1, gate, c = audioCtx(), dest = master, deg = 0) {
   if (!p?.slice) return;
   if (p.role.k === 'chat' && voices.get('ohat') && c === ctx) { const v = voices.get('ohat'); try { v.g.gain.cancelScheduledValues(when); v.g.gain.setTargetAtTime(0, when, 0.01); } catch { } }
-  const rate = (1 / p.tx) * 2 ** (semis(p, deg) / 12);
-  const hp = c.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = p.hp;
-  const lp = c.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = p.lp;
-  const g = c.createGain(), pk = vel * p.gain * p.ng, A = Math.max(0.001, p.A), D = Math.max(0.005, p.D);
-  const gt = gate ?? p.role.gate ?? 0.12, tOff = when + Math.max(gt, A + D);
+  // mix: 0 = the recording as nature made it (own pitch, full band, no added body), 1 = shaped into an instrument
+  const m = p.mix ?? 1;
+  const rate = (1 / p.tx) * 2 ** (semis(p, deg) * m / 12);
+  const hp = c.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 20 * (p.hp / 20) ** m;
+  const lp = c.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 20000 * (p.lp / 20000) ** m;
+  const g = c.createGain(), pk = vel * p.gain * (p.raw ? 1 : p.ng), A = Math.max(0.001, p.A), D = Math.max(0.005, p.D);
+  const natural = p.slice.duration / rate, gt = (gate ?? p.role.gate ?? 0.12) * m + natural * (1 - m), tOff = when + Math.max(gt, A + D);
   if (p.S > 0) { g.gain.setValueAtTime(0, when); g.gain.linearRampToValueAtTime(pk, when + A); g.gain.linearRampToValueAtTime(pk * p.S, when + A + D); g.gain.setValueAtTime(pk * p.S, tOff); g.gain.linearRampToValueAtTime(0, tOff + Math.max(0.005, p.R)); }
   else { g.gain.setValueAtTime(0, when); g.gain.linearRampToValueAtTime(pk, when + A); g.gain.setTargetAtTime(0, when + A, D / 4); }   // percussive: smooth exponential decay
   const end = p.S > 0 ? tOff + p.R + 0.05 : when + A + D * 1.6 + 0.05;
@@ -165,11 +171,11 @@ export function trigger(p, when, vel = 1, gate, c = audioCtx(), dest = master, d
   hp.connect(lp); lp.connect(g); g.connect(dest);
   if (p.role.verb) { const v = verb(c); if (!v.dests.has(dest)) { v.out.connect(dest); v.dests.add(dest); } const send = c.createGain(); send.gain.value = p.role.verb; g.connect(send); send.connect(v.input); }
   // Kick body: a short tuned sine drop under the field-recorded transient, so the kick has weight.
-  if (p.role.k === 'kick' && p.body > 0) {
+  if (p.role.k === 'kick' && p.body * m > 0) {
     const o = c.createOscillator(), og = c.createGain(), f = kickHz();
     o.frequency.setValueAtTime(f * 3.2, when); o.frequency.exponentialRampToValueAtTime(f, when + 0.045);
     const dur = Math.max(0.12, p.D * 1.3);
-    og.gain.setValueAtTime(0, when); og.gain.linearRampToValueAtTime(vel * p.body * p.gain * 0.55, when + 0.003); og.gain.exponentialRampToValueAtTime(0.0008, when + dur);
+    og.gain.setValueAtTime(0, when); og.gain.linearRampToValueAtTime(vel * p.body * m * p.gain * 0.55, when + 0.003); og.gain.exponentialRampToValueAtTime(0.0008, when + dur);
     o.connect(og); og.connect(dest); o.start(when); o.stop(when + dur + 0.02);
   }
   if (c === ctx) { voices.set(p.role.k, { g }); flashPad(p, when); }

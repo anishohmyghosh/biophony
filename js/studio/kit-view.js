@@ -1,85 +1,77 @@
 // Kit tab UI: pads, sound details editor, key selector and sequencer grid.
-import { $, ago, h } from '../core/util.js';
+import { $, ago, h, kmTxt } from '../core/util.js';
 import { audioCtx } from './audio.js';
-import { pool } from './data.js';
+import { pool, region } from './data.js';
 import { audible, pads, reslice, selPad, selectPad, swapPad, trigger } from './kit.js';
 import { ROLES } from './roles.js';
 import { SCALES, key, noteAt, semis, tune } from './music.js';
 import { STEPS, gateFor, mutes, notes, pattern, playing, solos } from './sequencer.js';
 import { COL, NOTE, clamp, db, hz, noteName } from './util.js';
-import { drawWave, envEditor, knob } from './widgets.js';
+import { drawWave, knob } from './widgets.js';
 
-const padMeta = p => p.role.k === 'crash' ? `wash · ${hz(p.f.centroid * 2 ** (p.pitch / 12))} · plate` : p.m0 != null ? `tonal · ${hz(p.ins.tonal.f0)} → ${noteName(p.m0 + semis(p))}` : `${p.role.tonal ? 'untuned' : 'noisy hit'}${p.pitch ? ` · ${p.pitch > 0 ? '+' : ''}${Math.round(p.pitch)} st` : ''}`;
+const svg = d => { const e = h('span', { class: 'ic-wrap' }); e.innerHTML = `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>`; return e; };
+const dist = s => { const c = s.st?.coords; if (!c || !region || region.lat == null) return s.st?.country || 'Commons'; return kmTxt(haversine(region.lat, region.lon, c.lat, c.lon)); };
+function haversine(a, b, c, d) { const r = Math.PI / 180, x = Math.sin((c - a) * r / 2) ** 2 + Math.cos(a * r) * Math.cos(c * r) * Math.sin((d - b) * r / 2) ** 2; return 12742 * Math.asin(Math.sqrt(x)); }
+function pick(i) { selectPad(i); document.querySelectorAll('.pad').forEach((x, k) => x.classList.toggle('sel', k === i)); document.querySelectorAll('.rs-name').forEach((x, k) => x.classList.toggle('sel', k === i)); renderEditor(); }
 export function renderPads() {
   const el = $('pads');
   el.replaceChildren(...pads.map((p, i) => {
-    const b = h('button', { class: 'pad' + (i === selPad ? ' sel' : '') + (p.role.tonal ? ' tonal' : ''), 'data-i': i, style: `--c:${COL(p.snd.cls)}`, title: `${p.role.name}: ${p.snd.sp.commonName}. Key ${p.role.key}` },
+    const b = h('button', { class: 'pad' + (i === selPad ? ' sel' : ''), 'data-i': i, title: `${p.role.name}: ${p.snd.sp.commonName}. Key ${p.role.key}` },
       p.snd.sp.thumbnailUrl && h('img', { class: 'pad-img', src: p.snd.sp.thumbnailUrl, alt: '', loading: 'lazy', draggable: 'false', onerror: e => e.target.remove() }),
-      h('span', { class: 'pad-role' }, p.role.name, h('kbd', {}, p.role.key)),
-      h('span', { class: 'pad-sp' }, p.snd.sp.commonName),
-      h('span', { class: 'pad-meta' }, padMeta(p), p.tx > 1 ? ' · bat ×10' : ''),
-      h('canvas', { class: 'pad-wave' }));
-    b.addEventListener('pointerdown', () => { selectPad(i); document.querySelectorAll('.pad').forEach((x, k) => x.classList.toggle('sel', k === i)); document.querySelectorAll('.rs-name').forEach((x, k) => x.classList.toggle('sel', k === i)); trigger(p, audioCtx().currentTime + 0.005); renderEditor(); });
+      h('canvas', { class: 'pad-wave' }),
+      h('span', { class: 'pad-role' }, p.role.name),
+      h('span', { class: 'pad-sp' }, `${p.snd.sp.commonName} · ${dist(p.snd)}`));
+    b.addEventListener('pointerdown', () => { pick(i); trigger(p, audioCtx().currentTime + 0.005); });
     b.addEventListener('dragover', e => { if (e.dataTransfer.types.includes('text/x-biophony')) { e.preventDefault(); b.classList.add('drop'); } });
     b.addEventListener('dragleave', () => b.classList.remove('drop'));
     b.addEventListener('drop', e => { e.preventDefault(); b.classList.remove('drop'); const s = pool.find(x => x.id === e.dataTransfer.getData('text/x-biophony')); if (s) { selectPad(i); swapPad(i, s); } });
-    return h('div', { class: 'pad-wrap' }, b, h('span', { class: 'pad-heart', role: 'button', tabindex: '0', 'data-i': i, 'aria-pressed': 'false', 'aria-label': 'Like this sound', title: 'Like: keep this sound in your Library' }, '♡'));
+    const lock = h('button', { class: 'pad-lock' + (p.locked ? ' on' : ''), 'aria-pressed': !!p.locked, 'aria-label': `Lock ${p.role.name}`, title: 'Lock: keep this sound when you regenerate' }, svg(p.locked ? 'M7 11h10v9H7zM9 11V8a3 3 0 0 1 6 0v3' : 'M7 11h10v9H7zM9 11V8a3 3 0 0 1 6-1'));
+    lock.addEventListener('click', () => { p.locked = !p.locked; renderPads(); });
+    return h('div', { class: 'pad-wrap' }, b, lock, h('span', { class: 'pad-heart', role: 'button', tabindex: '0', 'data-i': i, 'aria-pressed': 'false', 'aria-label': 'Like this sound', title: 'Keep this sound in your Library' }, '♡'));
   }));
-  requestAnimationFrame(() => el.querySelectorAll('.pad-wave').forEach((cv, i) => drawWave(cv, pads[i].slice, { color: COL(pads[i].snd.cls) })));
+  $('fkSub').textContent = `${pads.length} sounds from nearby recordings`;
+  requestAnimationFrame(() => el.querySelectorAll('.pad-wave').forEach((cv, i) => drawWave(cv, pads[i].slice, { color: i === selPad ? '#f2b45a' : '#e8dcc0' })));
   renderSeq();
   window.dispatchEvent(new CustomEvent('biophony:pads'));
 }
 export function renderPadsMeta() {
-  document.querySelectorAll('.pad').forEach((b, i) => { const p = pads[i]; if (!p) return; b.querySelector('.pad-meta').textContent = padMeta(p) + (p.tx > 1 ? ' · bat ×10' : ''); drawWave(b.querySelector('.pad-wave'), p.slice, { color: COL(p.snd.cls) }); });
+  document.querySelectorAll('.pad').forEach((b, i) => { const p = pads[i]; if (!p) return; drawWave(b.querySelector('.pad-wave'), p.slice, { color: i === selPad ? '#f2b45a' : '#e8dcc0' }); });
 }
+let edTab = 'Sample', looping = null;
 export function renderEditor() {
   const p = pads[selPad], el = $('editor');
-  if ($('editor').hidden) { $('edToggleL').textContent = `Sound details${p ? ' · ' + p.role.name : ''}`; return; }
-  if (!p) { el.replaceChildren(); return; }
-  const sr = p.buf.sampleRate, s = p.snd, t = p.ins.tonal;
-  const cv = h('canvas', { class: 'src-wave', title: 'Drag to move the slice start. It snaps to transients (the white ticks); hold alt for free placement.' });
-  const ms = v => v < 1 ? Math.round(v * 1000) + ' ms' : v.toFixed(2) + ' s', pct = v => Math.round(v * 100) + '%', st = v => `${v > 0 ? '+' : ''}${Math.round(v)} st`;
-  const knobs = {};
-  const play = () => trigger(p, audioCtx().currentTime + 0.005);
-  const K = (k, label, min, max, opt) => (knobs[k] = knob({ label, min, max, value: p[k], def: opt.def ?? p.role[k] ?? p[k], log: opt.log, step: opt.step, fmt: opt.fmt, onInput: v => { p[k] = v; env.update(); if (k === 'pitch') renderPadsMeta(); }, onChange: play }));
-  const env = envEditor(p, () => { knobs.A.update(p.A); knobs.D.update(p.D); knobs.S.update(p.S); knobs.R.update(p.R); });
-  const why = p.m0 != null ? `Tonal: strongest partial ${Math.round(t.prom)} dB above the spectrum at ${hz(t.f0)}, wandering ${t.spread.toFixed(1)} st. Tuned to ${noteName(noteAt(p.base))} in ${NOTE[key.root]} ${key.scale}, then ${st(p.pitch)}.`
-    : p.role.tonal ? 'No steady pitch in this recording, so it plays untuned.'
-    : p.role.k === 'crash' ? `Crash: the brightest, most broadband sound near the pin (flatness ${p.f.flatness.toFixed(2)}, centre ${hz(p.f.centroid)}), high-passed, smeared with two detuned copies and sent to a plate reverb. Plays on bar 1 of every 4.`
-    : `Picked as ${p.role.name.toLowerCase()} for its ${p.f.flatness > 0.25 ? 'noisy, broadband' : 'short'} transient (flatness ${p.f.flatness.toFixed(2)}, centre ${hz(p.f.centroid)}, attack ${Math.round(p.f.attack * 1000)} ms).`;
-  el.replaceChildren(
-    h('div', { class: 'ed-head' },
-      s.sp.thumbnailUrl ? h('img', { src: s.sp.thumbnailUrl, alt: '' }) : h('span', { class: 'ed-ph', style: `--c:${COL(s.cls)}` }),
-      h('div', {}, h('p', { class: 'ed-role' }, `Pad ${selPad + 1} · ${p.role.name}${p.m0 != null ? ' · plays ' + noteName(p.m0 + semis(p)) : ''}`), h('h3', {}, s.sp.commonName), h('p', { class: 'ed-sub' }, `${s.st?.name || ''}${s.st?.country ? ', ' + s.st.country : ''} · ${ago(s.t)} · SNR ${Math.round(p.ins.snr)} dB${p.tx > 1 ? ' · ultrasonic, slowed ×10' : ''}`)),
-      h('div', { class: 'ed-btns' },
-        h('button', { class: 'btn ghost sm', onclick: play, title: 'Audition (or press ' + p.role.key + ')' }, '▶ Hit'),
-        h('button', { class: 'btn ghost sm', onclick: () => swapPad(selPad), title: p.role.tonal ? 'Replace with another tonal call from near the pin' : 'Replace with another sound from near the pin' }, '↻ Swap'),
-        h('button', { class: 'btn ghost sm', 'aria-pressed': p.rev, onclick: e => { p.rev = !p.rev; e.currentTarget.setAttribute('aria-pressed', p.rev); play(); } }, '⇆ Reverse'))),
-    cv,
-    h('div', { class: 'ed-grid' },
-      h('div', { class: 'ed-env' }, h('p', { class: 'lh' }, 'Envelope'), env,
-        h('div', { class: 'knobs' }, K('A', 'Attack', 0.001, 0.5, { log: true, fmt: ms }), K('D', 'Decay', 0.005, 2, { log: true, fmt: ms }), K('S', 'Sustain', 0, 1, { fmt: pct }), K('R', 'Release', 0.005, 2, { log: true, fmt: ms }))),
-      h('div', {}, h('p', { class: 'lh' }, 'Tone'),
-        h('div', { class: 'knobs' }, K('pitch', p.role.tonal ? 'Octave' : 'Pitch', -48, 24, { step: 1, fmt: st, def: p.pitch }), K('gain', 'Level', 0, 2, { fmt: v => `${db(v) >= 0 ? '+' : ''}${db(Math.max(v, 1e-3)).toFixed(1)} dB`, def: 1 }),
-          K('hp', 'Low cut', 20, 12000, { log: true, fmt: hz }), K('lp', 'High cut', 200, 20000, { log: true, fmt: hz }), p.role.k === 'kick' ? K('body', 'Body', 0, 1, { fmt: pct, def: 0.6 }) : null))),
-    h('p', { class: 'hint' }, why),
-  );
-  const span = Math.min(p.buf.length, Math.round(Math.max(1.6, p.role.max * 1.6) * sr / p.tx)), from = clamp(Math.round(p.t0 * sr - span * 0.25), 0, Math.max(0, p.buf.length - span)), to = from + span;
-  const call = s.sc.startTime != null ? [s.sc.startTime * sr, (s.sc.endTime ?? s.sc.startTime + 3) * sr] : null;
-  const draw = () => drawWave(cv, p.buf, { from, to, ticks: p.onsets, mark: p.t0 * sr, hl: [p.t0 * sr, p.t0 * sr + p.slice.length], call, color: COL(s.cls) });
-  requestAnimationFrame(draw);
-  const place = e => {
-    const r = cv.getBoundingClientRect(), tt = (from + clamp((e.clientX - r.left) / r.width, 0, 1) * (to - from)) / sr;
-    const near = p.onsets.reduce((m, o) => Math.abs(o.t - tt) < Math.abs((m?.t ?? 1e9) - tt) ? o : m, null);
-    p.t0 = !e.altKey && near && Math.abs(near.t - tt) < 0.08 / p.tx ? near.t : tt;
-    reslice(p); draw();
+  clearInterval(looping); looping = null;
+  if (!p) { el.replaceChildren(h('p', { class: 'ed-empty' }, 'Pick a place and the selected sound shows up here.')); return; }
+  const s = p.snd, play = () => trigger(p, audioCtx().currentTime + 0.005);
+  const ms = v => v < 1 ? Math.round(v * 1000) + ' ms' : v.toFixed(2) + ' s', pct = v => Math.round(v * 100) + '%', st = v => `${v > 0 ? '+' : ''}${Math.round(v)} st`, gdb = v => `${db(Math.max(v, 1e-3)).toFixed(1)} dB`;
+  const cv = h('canvas', { class: 'src-wave', title: 'Click to move the start of the sound' });
+  const K = (k, label, min, max, opt) => knob({ label, min, max, value: p[k], def: opt.def ?? p.role[k] ?? p[k], log: opt.log, step: opt.step, fmt: opt.fmt, onInput: v => { p[k] = v; }, onChange: () => { renderPadsMeta(); play(); } });
+  const startK = () => knob({ label: 'Start', min: 0, max: Math.max(0.01, p.buf.duration - 0.05), value: p.t0, def: p.t0, fmt: v => `${v.toFixed(2)} s`, onInput: v => { p.t0 = v; }, onChange: () => { reslice(p); renderPadsMeta(); draw(); play(); } });
+  const bodies = {
+    Sample: () => [K('pitch', 'Tune', -48, 24, { step: 1, fmt: st, def: p.pitch }), startK(), K('D', 'Decay', 0.005, 2, { log: true, fmt: ms }), K('R', 'Release', 0.005, 2, { log: true, fmt: ms }), K('gain', 'Gain', 0, 2, { fmt: gdb, def: 1 })],
+    Shape: () => [K('A', 'Attack', 0.001, 0.5, { log: true, fmt: ms }), K('D', 'Decay', 0.005, 2, { log: true, fmt: ms }), K('S', 'Sustain', 0, 1, { fmt: pct }), K('R', 'Release', 0.005, 2, { log: true, fmt: ms })],
+    Filter: () => [K('hp', 'Low cut', 20, 12000, { log: true, fmt: hz }), K('lp', 'High cut', 200, 20000, { log: true, fmt: hz })],
+    FX: () => [K('body', 'Body', 0, 1, { fmt: pct, def: p.role.body || 0 })],
   };
-  cv.addEventListener('pointerdown', e => {
-    cv.setPointerCapture(e.pointerId); place(e);
-    const mv = ev => place(ev);
-    cv.addEventListener('pointermove', mv);
-    cv.addEventListener('pointerup', () => { cv.removeEventListener('pointermove', mv); renderPadsMeta(); play(); }, { once: true });
-  });
+  const tabs = h('div', { class: 'ed-tabs', role: 'group', 'aria-label': 'Sound controls' }, Object.keys(bodies).map(n => h('button', { class: n === edTab ? 'on' : '', 'aria-pressed': n === edTab, onclick: () => { edTab = n; renderEditor(); } }, n)));
+  const mixIn = h('input', { type: 'range', min: 0, max: 100, value: Math.round((p.mix ?? 1) * 100), 'aria-label': 'Nature to instrument', oninput: e => { p.mix = e.target.value / 100; }, onchange: play });
+  const toggle = (label, on, fn) => h('button', { class: 'pill' + (on ? ' on' : ''), 'aria-pressed': on, onclick: e => { const v = fn(); e.currentTarget.classList.toggle('on', v); e.currentTarget.setAttribute('aria-pressed', v); } }, label);
+  el.replaceChildren(
+    h('div', { class: 'ed-head' }, h('h3', {}, h('b', {}, p.role.name), ` — ${s.sp.commonName}`),
+      h('button', { class: 'pill', title: 'Replace with another sound from near the pin', onclick: () => swapPad(selPad) }, '↻ Swap')),
+    h('p', { class: 'ed-sub' }, `${s.st?.name || ''}${s.st?.country ? ', ' + s.st.country : ''} · ${ago(s.t)} · SNR ${Math.round(p.ins.snr)} dB`),
+    cv, tabs,
+    h('div', { class: 'knobs' }, bodies[edTab]()),
+    h('div', { class: 'mix' }, h('span', {}, 'Nature'), mixIn, h('span', {}, 'Instrument')),
+    h('div', { class: 'ed-btns' },
+      toggle('Reverse', p.rev, () => { p.rev = !p.rev; play(); return p.rev; }),
+      toggle('Loop', false, () => { if (looping) { clearInterval(looping); looping = null; return false; } play(); looping = setInterval(play, Math.max(300, p.slice.duration * 1000)); return true; }),
+      toggle('Normalize', !p.raw, () => { p.raw = !p.raw; play(); return !p.raw; }),
+      h('span', { class: 'grow' }),
+      h('button', { class: 'pill solid', onclick: () => document.querySelector(`.pad-heart[data-i="${selPad}"]`)?.click() }, 'Save Patch')));
+  const draw = () => drawWave(cv, p.buf, { from: Math.max(0, Math.round((p.t0 - 0.1) * p.buf.sampleRate)), to: Math.min(p.buf.length, Math.round((p.t0 + Math.max(0.8, p.slice.duration * 1.2)) * p.buf.sampleRate)), color: '#f2b45a' });
+  requestAnimationFrame(draw);
+  cv.addEventListener('pointerdown', e => { const r = cv.getBoundingClientRect(), from = Math.max(0, p.t0 - 0.1), span = Math.max(0.9, p.slice.duration * 1.2 + 0.1); p.t0 = Math.max(0, Math.min(p.buf.duration - 0.05, from + (e.clientX - r.left) / r.width * span)); reslice(p); renderPadsMeta(); draw(); play(); });
 }
 
 export function renderKey() {
@@ -130,5 +122,5 @@ export function renderSeq() {
     const lvl = p ? knob({ label: 'Level', min: 0, max: 2, value: p.gain, def: 1, fmt: v => `${db(Math.max(v, 1e-3)).toFixed(1)} dB`, onInput: v => { p.gain = v; }, size: 'xs' }) : h('span', { class: 'knob xs' });
     return h('div', { class: 'rs' + (audible(i) ? '' : ' muted') }, name, tg('M', mutes, 'm', 'Mute'), tg('S', solos, 's', 'Solo'), lvl);
   });
-  el.replaceChildren(h('div', { class: 'rows' }, strips), h('div', { class: 'grid' }, cols));
+  el.replaceChildren(h('div', { class: 'seq-nums', 'aria-hidden': 'true' }, Array.from({ length: STEPS }, (_, j) => h('span', {}, j + 1))), h('div', { class: 'rows' }, strips), h('div', { class: 'grid' }, cols));
 }

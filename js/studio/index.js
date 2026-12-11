@@ -83,27 +83,11 @@ document.querySelectorAll('#pinN button').forEach(b => b.addEventListener('click
 document.querySelectorAll('.st-tab').forEach(b => b.addEventListener('click', () => showStudioTab(b.dataset.t)));
 $('libCommons').addEventListener('click', () => addCommons($('libSearch').value.trim()));
 $('kPlay').addEventListener('click', () => togglePlay());
-// Sound details (waveform, envelope, knobs) fold away under the pads; remembered per browser.
-function setDetails(open) {
-  $('editor').hidden = !open; $('edToggle').setAttribute('aria-expanded', open);
-  $('edToggleL').textContent = open ? 'Hide details' : `Sound details${pads[selPad] ? ' · ' + pads[selPad].role.name : ''}`;
-  try { localStorage.setItem('biophony-details', open ? '1' : '0'); } catch { }
-  if (open) requestAnimationFrame(renderEditor);
-}
-$('edToggle').addEventListener('click', () => setDetails($('editor').hidden));
-try { if (localStorage.getItem('biophony-details') === '1') setDetails(true); } catch { }
-// Wide studio: the sound editor is a permanent third column. Narrow: it folds under the pads as before.
-const savedOpen = () => { try { return localStorage.getItem('biophony-details') === '1'; } catch { return false; } };
-new ResizeObserver(([e]) => {
-  const wide = e.contentRect.width >= 900;
-  $('st-kit').classList.toggle('wide', wide);
-  if (wide && $('editor').hidden) { $('editor').hidden = false; requestAnimationFrame(renderEditor); }
-  else if (!wide && !savedOpen() && !$('editor').hidden) $('editor').hidden = true;
-}).observe(document.querySelector('.studio'));
 $('kGen').addEventListener('click', () => generate($('kStyle').value));
 $('kStyle').addEventListener('change', () => generate($('kStyle').value));
 $('kMut').addEventListener('click', mutate);
 $('kClear').addEventListener('click', () => { clearPattern(); renderSeq(); });
+$('kRestart').addEventListener('click', () => { if (playing) { togglePlay(false); togglePlay(true); } else togglePlay(true); });
 $('kNew').addEventListener('click', () => { resetPool(); buildKit(); });
 $('kRoot').addEventListener('change', e => { if (e.target.value === 'auto') autoKey(pads.filter(p => p.m0 != null)); else key.root = +e.target.value; retune(); });
 $('kScale').addEventListener('change', e => { key.scale = e.target.value; if ($('kRoot').value === 'auto') autoKey(pads.filter(p => p.m0 != null)); retune(); });

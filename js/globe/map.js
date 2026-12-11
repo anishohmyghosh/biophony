@@ -23,14 +23,14 @@ const raster = (tiles, max, attribution) => ({ type: 'raster', tiles: [tiles], t
 const DIM = { 'raster-opacity': 0.62, 'raster-saturation': -0.35, 'raster-brightness-max': 0.72, 'raster-contrast': -0.1 };
 
 // Start with the whole globe inside its column (it is about 512 * 2^zoom / (pi * cos(lat)) pixels across).
-function fitZoom() { const b = document.getElementById('map'), d = 0.92 * Math.min(b.clientWidth, b.clientHeight - 150); return Math.max(0.5, Math.min(1.6, Math.log2(d * Math.PI * 0.88 / 512) || 1.6)); }
+function fitZoom() { const b = document.getElementById('map'), d = 0.9 * Math.min(b.clientWidth, b.clientHeight); return Math.max(0.5, Math.min(1.6, Math.log2(d * Math.PI * 0.88 / 512) || 1.6)); }
 export const map = new maplibregl.Map({
   container: 'map', center: [-40, 28], zoom: fitZoom(), minZoom: 0.5, maxZoom: 14, attributionControl: { compact: true },
   style: {
     version: 8, projection: { type: 'globe' },
     sky: { 'atmosphere-blend': ['interpolate', ['linear'], ['zoom'], 0, 1, 5, 1, 7, 0] },
     sources: {
-      base: raster(`${ESRI}/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}`, 16, 'Basemap © Esri, HERE, Garmin, OpenStreetMap contributors'),
+      base: raster(`${ESRI}/World_Imagery/MapServer/tile/{z}/{y}/{x}`, 17, 'Imagery © Esri, Maxar, Earthstar Geographics'),
       labels: raster(`${ESRI}/Canvas/World_Dark_Gray_Reference/MapServer/tile/{z}/{y}/{x}`, 16),
       shade: raster(`${ESRI}/Elevation/World_Hillshade/MapServer/tile/{z}/{y}/{x}`, 13, 'Hillshade © Esri'),
       wdpa: raster(WDPA, 14, 'Protected areas: UNEP-WCMC & IUCN, WDPA'),

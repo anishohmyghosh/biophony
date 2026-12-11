@@ -545,16 +545,6 @@ body { background: radial-gradient(120% 80% at 70% -10%, #11291d 0%, var(--bg) 5
 .pad.tonal::after { right: auto; left: 14px; bottom: 44px; display: none; }
 
 /* wide studio: kit and sequencer in the middle, the sound editor as the third column */
-#st-kit.wide { display: grid; grid-template-columns: minmax(0, 1fr) 310px; column-gap: 22px; align-items: start; }
-#st-kit.wide > .st-status { grid-column: 1 / -1; }
-#st-kit.wide .kit-top { display: contents; }
-#st-kit.wide .pads { grid-column: 1; grid-row: 2; }
-#st-kit.wide .ed-toggle { display: none; }
-#st-kit.wide .editor { grid-column: 2; grid-row: 2 / span 5; position: sticky; top: 76px; max-height: calc(100vh - 150px); overflow: auto; border-radius: 18px; }
-#st-kit.wide .transport, #st-kit.wide .seq, #st-kit.wide .exports { grid-column: 1; }
-#st-kit.wide .ed-head { grid-template-columns: 46px 1fr; }
-#st-kit.wide .ed-btns { grid-column: 1 / -1; justify-content: flex-start; }
-#st-kit.wide .ed-grid { grid-template-columns: 1fr; gap: 10px; }
 .pad-img { width: 70%; opacity: .42; -webkit-mask-image: linear-gradient(to left, #000 10%, transparent 85%); mask-image: linear-gradient(to left, #000 10%, transparent 85%); }
 .pad { min-height: 148px; }
 .pad-role { text-transform: none; font-size: .82rem; font-weight: 600; letter-spacing: 0; white-space: nowrap; }
