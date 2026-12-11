@@ -1,4 +1,5 @@
 // WAV, ZIP and MIDI writers and the kit/loop exports.
+import { manifest, USE } from './provenance.js';
 import { $, h } from '../core/util.js';
 import { bus } from './audio.js';
 import { isUltra, region } from './data.js';
@@ -60,7 +61,7 @@ export function midi(pat, tempo) {
 }
 export function save(blob, name) { const a = h('a', { href: URL.createObjectURL(blob), download: name }); document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); }
 export const slug = s => String(s || '').normalize('NFKD').replace(/[^\w\s-]/g, '').trim().replace(/\s+/g, '-').slice(0, 40) || 'sound';
-export const credit = s => `${s.sp.commonName} (${s.sp.scientificName || ''}) · ${s.st?.name || 'station'}${s.st?.country ? ', ' + s.st.country : ''} · ${new Date(s.t).toISOString()} · BirdNET ${Math.round((s.conf || 0) * 100)}%${isUltra(s) ? ' · ultrasonic, ' + s.sc.sampleRate + ' Hz' : ''} · ${s.sc.url}`;
+export const credit = s => s.src ? `${s.sp.commonName} · ${s.src.author || 'unknown author'} · ${s.src.licence} · ${s.src.provider} · ${s.src.url}` : `${s.sp.commonName} (${s.sp.scientificName || ''}) · ${s.st?.name || 'station'}${s.st?.country ? ', ' + s.st.country : ''} · ${new Date(s.t).toISOString()} · BirdNET ${Math.round((s.conf || 0) * 100)}%${isUltra(s) ? ' · ultrasonic, ' + s.sc.sampleRate + ' Hz' : ''} · ${s.sc.url}`;
 export const LICENSE = 'Recordings come from BirdWeather stations run by members of the public (app.birdweather.com), recognised by BirdNET. Credit the station and BirdWeather. Check BirdWeather\'s terms and contact the station owner before commercial use. Species labels are automated and can be wrong.';
 export function normalize(buf, peakDb = -1) { let pk = 0; for (let c = 0; c < buf.numberOfChannels; c++) for (const v of buf.getChannelData(c)) pk = Math.max(pk, Math.abs(v)); const g = pk ? 10 ** (peakDb / 20) / pk : 1; for (let c = 0; c < buf.numberOfChannels; c++) { const d = buf.getChannelData(c); for (let i = 0; i < d.length; i++) d[i] *= g; } return buf; }
 async function renderOneShot(p) {
@@ -77,8 +78,9 @@ export async function exportKit() {
   files.push({ name: 'pattern.mid', data: new Uint8Array(await midi(pattern, bpm).arrayBuffer()) });
   files.push({ name: 'kit.json', data: new TextEncoder().encode(JSON.stringify({ place: (region?.label ?? 'saved kit'), pin: [region?.lat ?? null, region?.lon ?? null], key: `${NOTE[key.root]} ${key.scale}`, bpm, swing, pattern, notes, pads: pads.map(p => ({ role: p.role.name, species: p.snd.sp.commonName, scientific: p.snd.sp.scientificName, station: p.snd.st?.name, onset: +p.t0.toFixed(3), sourcePitchHz: p.m0 != null ? +p.ins.tonal.f0.toFixed(1) : null, playsAs: p.m0 != null ? noteName(p.m0 + semis(p)) : null, transpose: +semis(p).toFixed(2), snrDb: +p.ins.snr.toFixed(1), A: p.A, D: p.D, S: p.S, R: p.R, hp: p.hp, lp: p.lp, body: p.body || 0, reverse: p.rev, timeExpansion: p.tx, source: p.snd.sc.url })) }, null, 2)) });
   files.push({ name: 'CREDITS.txt', data: new TextEncoder().encode(`Biophony field kit · ${(region?.label ?? 'saved kit')} · ${NOTE[key.root]} ${key.scale}\n\n${pads.map((p, i) => `${i + 1}. ${p.role.name}: ${credit(p.snd)}`).join('\n')}\n\nThe kick includes a short tuned sine layer under the recorded transient (set "Body" to 0 to remove it).\n\n${LICENSE}\n`) });
+  const mf = manifest(pads.map(p => p.snd)); files.push({ name: 'SOURCES.json', data: new TextEncoder().encode(JSON.stringify(mf, null, 2)) });
   save(zip(files), `biophony-kit_${slug((region?.label ?? 'saved kit'))}.zip`);
-  st.textContent = 'Kit downloaded: 8 one-shots (24-bit WAV, tuned pads named by note), the pattern as MIDI, settings and credits.';
+  st.textContent = 'Kit downloaded: 8 one-shots (24-bit WAV, tuned pads named by note), the pattern as MIDI, settings, credits and a machine-readable source list. ' + `Use: ${USE[mf.strictestUse].short}. ${mf.note}`;
 }
 export async function exportLoop(bars = 4) {
   if (!pads.length) return;

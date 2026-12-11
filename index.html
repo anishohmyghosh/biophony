@@ -83,7 +83,7 @@
         <div class="st-tabs" role="tablist">
           <button role="tab" class="st-tab on" data-t="kit" aria-selected="true">Kit</button>
           <button role="tab" class="st-tab" data-t="lib" aria-selected="false">Browse</button>
-          <button role="tab" class="st-tab" data-t="rec" aria-selected="false">Field recorder</button>
+          <button role="tab" class="st-tab" data-t="rec" aria-selected="false">Record ambience</button>
         </div>
       </div>
     </div>
@@ -144,6 +144,7 @@
     <section class="st-pane" id="st-lib" hidden>
       <div class="lib-bar">
         <input type="search" id="libSearch" placeholder="Search species or station" aria-label="Search sounds">
+        <button class="btn sm" id="libCommons" title="Search openly licensed audio on Wikimedia Commons">Search Commons</button>
         <label class="tctl">Quality <select id="libQ"><option value="16">Clean only (16 dB+)</option><option value="10" selected>Usable (10 dB+)</option><option value="-1">Everything</option></select></label>
         <label class="tctl">Sort <select id="libSort"><option value="snr">Cleanest</option><option value="new">Newest</option><option value="conf">Confidence</option><option value="species">Species A–Z</option></select></label>
       </div>

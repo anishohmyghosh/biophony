@@ -2,6 +2,8 @@
 import { $, ago, h, kmTxt } from '../core/util.js';
 import { expandPin } from '../globe/pin.js';
 import { inspect, mono } from './analysis.js';
+import { searchCommons } from './commons.js';
+import { USE, manifest, provenance } from './provenance.js';
 import { ctx, mon, playBuffer, startMon } from './audio.js';
 import { TX, decode, gen, isUltra, loadPool, mapLimit, markWidened, pool, poolMore, region, widenDone } from './data.js';
 import { LICENSE, credit, normalize, save, slug, wav, zip } from './export.js';
@@ -100,6 +102,7 @@ async function downloadSel() {
   const btn = $('libZip'); btn.disabled = true; btn.textContent = 'Packing…';
   const files = (await mapLimit(items, 3, async s => ({ name: fileName(s), data: wav(await cutBuffer(s), 24) }))).filter(Boolean);
   files.push({ name: 'CREDITS.txt', data: new TextEncoder().encode(`Biophony sound pack · ${region.label}\n\n${items.map(s => `${credit(s)} · SNR ${Math.round(s.ins?.snr ?? 0)} dB`).join('\n')}\n\n${LICENSE}\n`) });
+  files.push({ name: 'SOURCES.json', data: new TextEncoder().encode(JSON.stringify(manifest(items), null, 2)) });
   save(zip(files), `biophony-sounds_${slug(region.label)}.zip`);
   btn.disabled = false; updateSelBtn();
 }
@@ -134,7 +137,7 @@ function libRow(s) {
     h('input', { type: 'checkbox', 'aria-label': `Select ${s.sp.commonName}`, checked: libSel.has(s.id) || null, onchange: e => { e.target.checked ? libSel.add(s.id) : libSel.delete(s.id); updateSelBtn(); } }),
     playB,
     s.sp.thumbnailUrl ? h('img', { src: s.sp.thumbnailUrl, alt: '', loading: 'lazy' }) : h('span', { class: 'ed-ph', style: `--c:${COL(s.cls)}` }),
-    h('div', { class: 'lib-name' }, h('b', {}, s.sp.commonName), h('span', {}, h('i', { class: 'gdot', style: `background:${COL(s.cls)}` }), `${LABEL(s.cls)} · ${s.st?.name || ''} · ${ago(s.t)}${isUltra(s) ? ' · ultrasonic' : ''}`)),
+    h('div', { class: 'lib-name' }, h('b', {}, s.sp.commonName), h('span', {}, h('em', { class: 'lib-lic use-' + provenance(s).use, title: `${provenance(s).licence} · ${provenance(s).provider}. ${USE[provenance(s).use].note}` }, USE[provenance(s).use].short), h('i', { class: 'gdot', style: `background:${COL(s.cls)}` }), `${LABEL(s.cls)} · ${s.st?.name || ''} · ${ago(s.t)}${isUltra(s) ? ' · ultrasonic' : ''}`)),
     h('div', { class: 'lib-wv' }, h('canvas', { class: 'lib-wave' }), h('i', { class: 'ph', hidden: true })),
     h('span', { class: 'lib-tag' }, ins.tonal.voiced >= 4 && ins.tonal.prom >= 14 && ins.tonal.f0 > 80 ? `♪ ${noteName(69 + 12 * Math.log2(ins.tonal.f0 / 440))}` : 'texture', h('small', {}, (ins.dur || s.sc.duration || 0).toFixed(0) + ' s')),
     h('span', { class: 'lib-q q-' + ins.label, title: `Signal-to-noise ${ins.snr.toFixed(1)} dB in the band where the call is strongest (around ${hz(ins.band || 0)})` }, h('b', {}, `${Math.round(ins.snr)} dB`), QLABEL[ins.label]),
@@ -158,3 +161,20 @@ $('libSort').addEventListener('change', e => { libSort = e.target.value; libShow
 $('libQ').addEventListener('change', e => { libQ = +e.target.value; libShown = 10; renderLib(); });
 $('libCut').addEventListener('change', e => { libCut = e.target.value; });
 $('libZip').addEventListener('click', () => downloadSel());
+
+// Extra source: Wikimedia Commons. Its files are not tied to a place, so they are added only when asked for.
+export async function addCommons(query) {
+  const msg = $('libMsg'), btn = $('libCommons');
+  if (!query) { msg.textContent = 'Type what to look for (for example “frog” or “rain”), then search Wikimedia Commons.'; $('libSearch').focus(); return; }
+  btn.disabled = true; msg.textContent = `Searching Wikimedia Commons for “${query}”…`;
+  const g = gen;
+  try {
+    const found = (await searchCommons(query)).filter(x => !pool.some(p => p.id === x.id)).slice(0, 12);
+    if (g !== gen) return;
+    await mapLimit(found, 3, async x => { x.ins = await inspect(x); });
+    const ok = found.filter(x => x.ins); pool.push(...ok);
+    $('libSearch').value = ok.length ? 'Wikimedia Commons' : ''; libQuery = ok.length ? 'wikimedia commons' : ''; libFilter = 'all'; libQ = -1; $('libQ').value = '-1'; libSort = 'new'; $('libSort').value = 'new'; libShown = Math.max(10, ok.length); renderLib();
+    msg.textContent = ok.length ? `Added ${ok.length} sounds from Wikimedia Commons (not recorded at this pin). Each shows its licence. Clear the search box to see the pin’s recordings again.` : `Nothing playable on Wikimedia Commons for “${query}”.`;
+  } catch (e) { msg.textContent = 'Wikimedia Commons search failed: ' + e.message; }
+  finally { btn.disabled = false; }
+}

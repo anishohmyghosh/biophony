@@ -567,3 +567,7 @@ body { background: radial-gradient(120% 80% at 70% -10%, #11291d 0%, var(--bg) 5
 .lv-head h2 { margin-top: 0; }
 /* the animal fades out from the top-right corner of the pad, not from a vertical edge */
 .pad-img { width: 100%; opacity: .55; -webkit-mask-image: radial-gradient(circle at 100% 0%, #000 0%, rgba(0,0,0,.55) 38%, transparent 78%); mask-image: radial-gradient(circle at 100% 0%, #000 0%, rgba(0,0,0,.55) 38%, transparent 78%); }
+
+/* licence badge on each library row */
+.lib-lic { margin-right: .45rem; padding: 0 .35rem; border: 1px solid currentColor; border-radius: 2px; font-style: normal; font-size: .7rem; opacity: .85; white-space: nowrap; }
+.lib-lic.use-open { color: var(--sage, #8fc39a); } .lib-lic.use-check, .lib-lic.use-noncommercial { color: var(--teal, #d6ac62); }

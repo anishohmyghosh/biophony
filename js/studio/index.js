@@ -12,7 +12,7 @@ import { exportKit, exportLoop, midi, save } from './export.js';
 import { renderEditor, renderKey, renderPadsMeta, renderSeq, retune } from './kit-view.js';
 import { buildKit, ensureKit, pads, resetKit, selPad, trigger } from './kit.js';
 import { ROLES } from './roles.js';
-import { inspectPool, libCur, renderLib, resetLibrary, resetScroll } from './library.js';
+import { addCommons, inspectPool, libCur, renderLib, resetLibrary, resetScroll } from './library.js';
 import { autoKey, key } from './music.js';
 import { recBusy, renderRec, resetRecorder } from './recorder.js';
 import { bpm, clearPattern, generate, mutate, pattern, playing, setSwing, setTempo, togglePlay } from './sequencer.js';
@@ -81,6 +81,7 @@ $('stSite').addEventListener('click', () => {
 });
 document.querySelectorAll('#pinN button').forEach(b => b.addEventListener('click', () => { document.querySelectorAll('#pinN button').forEach(x => { x.classList.toggle('on', x === b); x.setAttribute('aria-pressed', x === b); }); repin(+b.dataset.n); }));
 document.querySelectorAll('.st-tab').forEach(b => b.addEventListener('click', () => showStudioTab(b.dataset.t)));
+$('libCommons').addEventListener('click', () => addCommons($('libSearch').value.trim()));
 $('kPlay').addEventListener('click', () => togglePlay());
 // Sound details (waveform, envelope, knobs) fold away under the pads; remembered per browser.
 function setDetails(open) {
