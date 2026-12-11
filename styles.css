@@ -571,3 +571,7 @@ body { background: radial-gradient(120% 80% at 70% -10%, #11291d 0%, var(--bg) 5
 /* licence badge on each library row */
 .lib-lic { margin-right: .45rem; padding: 0 .35rem; border: 1px solid currentColor; border-radius: 2px; font-style: normal; font-size: .7rem; opacity: .85; white-space: nowrap; }
 .lib-lic.use-open { color: var(--sage, #8fc39a); } .lib-lic.use-check, .lib-lic.use-noncommercial { color: var(--teal, #d6ac62); }
+
+/* the globe column is narrow: spectrogram gets its own row so the title always shows */
+.player { grid-template-columns: auto auto minmax(0, 1fr) 80px; row-gap: 8px; }
+.player .spec { grid-column: 1 / -1; grid-row: 2; }

@@ -22,8 +22,10 @@ export const empty = () => ({ type: 'FeatureCollection', features: [] });
 const raster = (tiles, max, attribution) => ({ type: 'raster', tiles: [tiles], tileSize: 256, maxzoom: max, ...(attribution ? { attribution } : {}) });
 const DIM = { 'raster-opacity': 0.62, 'raster-saturation': -0.35, 'raster-brightness-max': 0.72, 'raster-contrast': -0.1 };
 
+// Start with the whole globe inside its column (it is about 512 * 2^zoom / (pi * cos(lat)) pixels across).
+function fitZoom() { const b = document.getElementById('map'), d = 0.92 * Math.min(b.clientWidth, b.clientHeight - 150); return Math.max(0.5, Math.min(1.6, Math.log2(d * Math.PI * 0.88 / 512) || 1.6)); }
 export const map = new maplibregl.Map({
-  container: 'map', center: [-40, 28], zoom: 1.6, minZoom: 0.8, maxZoom: 14, attributionControl: { compact: true },
+  container: 'map', center: [-40, 28], zoom: fitZoom(), minZoom: 0.5, maxZoom: 14, attributionControl: { compact: true },
   style: {
     version: 8, projection: { type: 'globe' },
     sky: { 'atmosphere-blend': ['interpolate', ['linear'], ['zoom'], 0, 1, 5, 1, 7, 0] },
