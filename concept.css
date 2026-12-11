@@ -189,7 +189,7 @@ body { background: radial-gradient(120% 80% at 50% 0%, #131d18 0%, var(--bg) 60%
 #pads .pad-wave { grid-row: 2; align-self: end; } #pads .pad { grid-template-rows: 1fr auto auto; } #pads .pad-wave { grid-row: 1; } #pads .pad-role { grid-row: 2; } #pads .pad-sp { grid-row: 3; }
 #pads .pad-wrap:nth-child(-n+2) { --g: var(--land); } #pads .pad-wrap:nth-child(3), #pads .pad-wrap:nth-child(4) { --g: var(--water); }
 #pads .pad-wrap:nth-child(5), #pads .pad-wrap:nth-child(6) { --g: var(--life); } #pads .pad-wrap:nth-child(n+7) { --g: var(--air); }
-#pads .pad { border-top: 3px solid color-mix(in srgb, var(--g) 75%, transparent); }
+#pads .pad-role::before { content: ""; display: inline-block; width: 8px; height: 8px; margin-right: 7px; border-radius: 50%; background: var(--g); vertical-align: 1px; }
 #pads .pad.sel { border-color: var(--g); box-shadow: 0 0 0 1px var(--g); background: linear-gradient(180deg, color-mix(in srgb, var(--g) 16%, #171e1b), #171e1b); }
 
 .rs:nth-child(-n+2), .cell:nth-child(-n+2) { --g: var(--land); } .rs:nth-child(3), .rs:nth-child(4), .cell:nth-child(3), .cell:nth-child(4) { --g: var(--water); }
