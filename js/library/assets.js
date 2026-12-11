@@ -34,6 +34,13 @@ export async function toggleLikeSound(p) {      // returns { liked, was } so the
   await put({ id, type: 'sound', name: p.snd.sp.commonName, fav: true, meta: { place: place() || p.snd.st?.name || '', role: p.role.name, cls: p.snd.cls, station: p.snd.st?.name || '', sci: p.snd.sp.scientificName || '' }, data: padRec(p) });
   return { liked: true };
 }
+export async function savePatch(p) {      // the pad as you have shaped it now
+  return put({ id: uid(), type: 'patch', name: `${p.role.name} · ${p.snd.sp.commonName}`, fav: false, meta: { place: place() || p.snd.st?.name || '', role: p.role.name, cls: p.snd.cls, station: p.snd.st?.name || '', sci: p.snd.sp.scientificName || '' }, data: padRec(p) });
+}
+export async function saveRecording(name, buf, mics) {
+  const pcm = Array.from({ length: buf.numberOfChannels }, (_, c) => buf.getChannelData(c).slice());
+  return put({ id: uid(), type: 'recording', name, fav: false, meta: { place: place(), station: mics.join(', '), secs: Math.round(buf.duration) }, data: { ch: pcm, sr: buf.sampleRate } });
+}
 export async function saveKit(name) {
   if (!pads.length) throw new Error('Make a kit first.');
   return put({ id: uid(), type: 'kit', name: name || `${place().split(',')[0] || 'Field'} kit · ${stamp()}`, fav: false,
@@ -63,8 +70,8 @@ const enc = x => x instanceof Float32Array ? { $f32: b64(new Uint8Array(x.buffer
   : Array.isArray(x) ? x.map(enc) : x && typeof x === 'object' ? Object.fromEntries(Object.entries(x).map(([k, v]) => [k, enc(v)])) : x;
 const dec = x => x?.$f32 ? new Float32Array(Uint8Array.from(atob(x.$f32), c => c.charCodeAt(0)).buffer)
   : Array.isArray(x) ? x.map(dec) : x && typeof x === 'object' ? Object.fromEntries(Object.entries(x).map(([k, v]) => [k, dec(v)])) : x;
-export async function backup() {
-  const blob = new Blob([JSON.stringify({ biophony: 'library', v: 1, assets: enc(await all()) })], { type: 'application/json' });
+export async function backup(list) {
+  const blob = new Blob([JSON.stringify({ biophony: 'library', v: 1, assets: enc(list || await all()) })], { type: 'application/json' });
   const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `biophony-library_${new Date().toISOString().slice(0, 10)}.json`; a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 4000);
 }

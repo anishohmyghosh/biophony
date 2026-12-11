@@ -1,6 +1,7 @@
 // Kit tab UI: pads, sound details editor, key selector and sequencer grid.
 import { $, ago, h, kmTxt } from '../core/util.js';
 import { audioCtx } from './audio.js';
+import { savePatch } from '../library/assets.js';
 import { pool, region } from './data.js';
 import { audible, pads, reslice, selPad, selectPad, swapPad, trigger } from './kit.js';
 import { ROLES } from './roles.js';
@@ -68,7 +69,7 @@ export function renderEditor() {
       toggle('Loop', false, () => { if (looping) { clearInterval(looping); looping = null; return false; } play(); looping = setInterval(play, Math.max(300, p.slice.duration * 1000)); return true; }),
       toggle('Normalize', !p.raw, () => { p.raw = !p.raw; play(); return !p.raw; }),
       h('span', { class: 'grow' }),
-      h('button', { class: 'pill solid', onclick: () => document.querySelector(`.pad-heart[data-i="${selPad}"]`)?.click() }, 'Save Patch')));
+      h('button', { class: 'pill solid', onclick: e => { const b = e.currentTarget; savePatch(p).then(() => { b.textContent = 'Saved'; }).catch(x => { $('kitStatus').textContent = 'Could not save: ' + x.message; }); } }, 'Save Patch')));
   const draw = () => drawWave(cv, p.buf, { from: Math.max(0, Math.round((p.t0 - 0.1) * p.buf.sampleRate)), to: Math.min(p.buf.length, Math.round((p.t0 + Math.max(0.8, p.slice.duration * 1.2)) * p.buf.sampleRate)), color: '#f2b45a' });
   requestAnimationFrame(draw);
   cv.addEventListener('pointerdown', e => { const r = cv.getBoundingClientRect(), from = Math.max(0, p.t0 - 0.1), span = Math.max(0.9, p.slice.duration * 1.2 + 0.1); p.t0 = Math.max(0, Math.min(p.buf.duration - 0.05, from + (e.clientX - r.left) / r.width * span)); reslice(p); renderPadsMeta(); draw(); play(); });

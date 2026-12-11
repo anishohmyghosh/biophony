@@ -8,16 +8,13 @@ import { renderPadsMeta, renderEditor, renderSeq } from './kit-view.js';
 import { buildKit, filter, pads } from './kit.js';
 import { STEPS, bpm, notes, pattern, setPattern, stepDur } from './sequencer.js';
 import { ROLES } from './roles.js';
-import { clamp, pick, rnd } from './util.js';
+import { HOURS, clamp, followSteps, inHours, pick, rnd, solarHour } from './util.js';
 
 const press = (box, b) => box.querySelectorAll('button').forEach(x => { x.classList.toggle('on', x === b); x.setAttribute('aria-pressed', x === b); });
 const go = (lat, lon) => { map.easeTo({ center: [lon, lat], duration: 900 }); dropPin(lat, lon); };
 
 // ---------- filters: which animals, what time of day ----------
 let cls = '', tod = '';
-const HOURS = { dawn: [4, 9], day: [9, 17], dusk: [17, 21], night: [21, 4] };
-export function solarHour(s) { const d = new Date(s.t), lon = s.st?.coords?.lon ?? 0; return ((d.getUTCHours() + d.getUTCMinutes() / 60 + lon / 15) % 24 + 24) % 24; }
-export const inHours = (hr, [a, b]) => a < b ? hr >= a && hr < b : hr >= a || hr < b;
 function setFilter() { filter.fn = cls || tod ? s => (!cls || s.cls === cls) && (!tod || inHours(solarHour(s), HOURS[tod])) : null; }
 $('clsChips').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; cls = b.dataset.cls; press($('clsChips'), b); setFilter(); });
 $('todChips').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; tod = tod === b.dataset.tod ? '' : b.dataset.tod; press($('todChips'), tod ? b : null); setFilter(); });
@@ -67,11 +64,6 @@ first();
 
 // ---------- transport extras ----------
 // Follow Nature: each row takes its hits from where sounds actually start inside that pad's recording.
-export function followSteps(onsets, t0, tx, step, max = 8) {
-  const out = Array(STEPS).fill(0); let n = 0;
-  for (const o of onsets) { const dt = (o.t - t0) * tx; if (dt < 0 || dt >= step * STEPS * 4 || n >= max) continue; const j = Math.round(dt / step) % STEPS; if (!out[j]) { out[j] = j % 4 ? 0.7 : 0.95; n++; } }
-  return out;
-}
 $('kFollow').addEventListener('click', () => {
   if (!pads.length) return;
   const rows = ROLES.map((r, i) => pads[i] ? followSteps(pads[i].onsets, pads[i].t0, pads[i].tx, stepDur(), r.k === 'crash' ? 1 : r.k === 'kick' || r.k === 'low' ? 4 : 8) : Array(STEPS).fill(0));
@@ -86,7 +78,7 @@ $('kHuman').addEventListener('click', () => {
 // ---------- header and popovers ----------
 const lib = tab => { document.querySelector('.mode[data-mode="library"]').click(); setTimeout(() => $('lvTabs')?.children[tab]?.click(), 0); };
 $('hFav').addEventListener('click', () => lib(0));
-$('hKits').addEventListener('click', () => lib(1));
+$('hKits').addEventListener('click', () => lib(2));
 $('hLayers').addEventListener('click', () => { document.querySelector('.mode[data-mode="discover"]').click(); const d = document.querySelector('details.layers'); d.open = !d.open; });
 document.addEventListener('click', e => document.querySelectorAll('details.pop[open]').forEach(d => { if (!d.contains(e.target)) d.open = false; }));
 $('scape').title = 'Cypress sunset, Everglades. National Park Service photo, G. Gardner (public domain).';

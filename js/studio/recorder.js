@@ -7,6 +7,7 @@ import { stations } from '../globe/stations.js';
 import { SILENT } from '../player.js';
 import { inspect } from './analysis.js';
 import { audioCtx, ctx, master, mon, playBtn, playBuffer, startMon, stopMon } from './audio.js';
+import { saveRecording } from '../library/assets.js';
 import { FRAG, decode, gen, isUltra, loadPool, mapLimit, pool, region, toSnd } from './data.js';
 import { LICENSE, credit, normalize, save, slug, wav } from './export.js';
 import { tab } from './index.js';
@@ -189,6 +190,7 @@ function showBed() {
     h('div', { class: 'bed' },
       cv,
       h('div', { class: 'row' }, play,
+        h('button', { class: 'btn', onclick: e => { const b = e.currentTarget; saveRecording(`Ambience · ${region.label.split(',')[0]} · ${r.L}s`, r.buf, r.mics).then(() => { b.textContent = 'Saved to Library'; b.disabled = true; }).catch(x => { $('recMsg').textContent = 'Could not save: ' + x.message; }); } }, 'Save to Library'),
         h('button', { class: 'btn', onclick: () => save(new Blob([wav(r.buf, r.bits)], { type: 'audio/wav' }), name + '.wav') }, `⤓ WAV · ${r.buf.sampleRate / 1000} kHz / ${r.bits}-bit`),
         h('button', { class: 'btn ghost', onclick: () => save(new Blob([`${name}\n${r.L} s · ${r.buf.numberOfChannels === 2 ? 'stereo' : 'mono'} · ${r.buf.sampleRate} Hz\nMics: ${r.mics.join(', ')}\n\nClips used (offset in file → source):\n${r.used.map(u => `${u.t.toFixed(1)} s → ${credit(u.c)}`).join('\n') || 'Live Orcasound hydrophone stream (orcasound.net)'}\n\n${r.used.length ? LICENSE : 'Orcasound audio: credit Orcasound (orcasound.net); check their terms before commercial use.'}\n`], { type: 'text/plain' }), name + '_credits.txt') }, 'Credits & cue sheet')),
       h('p', { class: 'hint' }, `${r.L} s ${r.buf.numberOfChannels === 2 ? 'stereo' : 'mono'} from ${r.mics.join(', ') || 'the selected mics'}. `, species.length ? `Heard in it: ${species.slice(0, 8).join(', ')}${species.length > 8 ? ` and ${species.length - 8} more` : ''}.` : '', r.short ? ' Some clips repeat.' : '')));

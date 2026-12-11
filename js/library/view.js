@@ -6,8 +6,8 @@ import { renderEditor, renderKey, renderPads, renderSeq } from '../studio/kit-vi
 import { pads } from '../studio/kit.js';
 import { key } from '../studio/music.js';
 import { bpm, swing } from '../studio/sequencer.js';
-import { COL } from '../studio/util.js';
 import { drawWave } from '../studio/widgets.js';
+import { save, slug, wav } from '../studio/export.js';
 import * as A from './assets.js';
 import { all, put, remove } from './store.js';
 
@@ -27,7 +27,9 @@ export function setMode(m) {
   document.querySelectorAll('.mode').forEach(b => { const on = b.dataset.mode === m; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); });
   document.querySelector('main.layout').hidden = m !== 'discover';
   $('libView').hidden = m !== 'library';
-  if (m === 'library') renderLibrary(); else requestAnimationFrame(() => { map.resize(); renderPads(); });   // switching never stops playback or resets the kit
+  const orb = document.querySelector('.orb');
+  if (m === 'library') { renderLibrary(); $('lvOrb').append(orb); requestAnimationFrame(() => map.resize()); }
+  else { $('findForm').after(orb); requestAnimationFrame(() => { map.resize(); renderPads(); }); }   // switching never stops playback or resets the kit
 }
 document.querySelectorAll('.mode').forEach(b => b.addEventListener('click', () => setMode(b.dataset.mode)));
 
@@ -66,27 +68,47 @@ function refreshInstrument(msg) {
 
 // ---------- the Library ----------
 const bufs = new Map();
-const bufOf = a => { if (!bufs.has(a.id)) { const d = a.data, b = new AudioBuffer({ length: d.pcm.length, numberOfChannels: 1, sampleRate: d.sr }); b.copyToChannel(d.pcm, 0); bufs.set(a.id, b); } return bufs.get(a.id); };
-const LABEL = { sound: 'Sounds', kit: 'Kits', pattern: 'Patterns' };
+function bufOf(a) {
+  if (!bufs.has(a.id)) {
+    const d = a.data, ch = d.ch || [d.pcm], b = new AudioBuffer({ length: ch[0].length, numberOfChannels: ch.length, sampleRate: d.sr });
+    ch.forEach((c, i) => b.copyToChannel(c, i)); bufs.set(a.id, b);
+  }
+  return bufs.get(a.id);
+}
+const KINDS = { sound: ['Sounds', 'M3 12h2M7 8v8M11 4v16M15 8v8M19 10v4'], patch: ['Patches', 'M5 6h14M5 12h14M5 18h14M9 4v4M15 10v4M8 16v4'], kit: ['Kits', 'M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z'], pattern: ['Patterns', 'M4 6v12M9 6v12M14 6v12M19 6v12'], recording: ['Recordings', 'M12 3a3 3 0 0 1 3 3v5a3 3 0 0 1-6 0V6a3 3 0 0 1 3-3zM6 11a6 6 0 0 0 12 0M12 17v4'] };
 const EMPTY = {
   sound: 'No sounds yet. Press the ♡ on any pad in Discover to keep it here.',
-  kit: 'No kits yet. Build one in Discover, then press “Save kit”.',
-  pattern: 'No patterns yet. Write one in Discover, then press “Save pattern”.',
+  patch: 'No patches yet. Shape a sound in Discover, then press “Save Patch”.',
+  kit: 'No kits yet. Build one in Discover, then press “Save Kit”.',
+  pattern: 'No patterns yet. Write one in Discover, then press “Save Pattern”.',
+  recording: 'No recordings yet. In Discover open ••• › Record ambience, make one, then “Save to Library”.',
 };
+let place = '', cls = '';
+const picked = new Set();
+const icon = d => { const e = h('span', { class: 'ic-wrap' }); e.innerHTML = `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>`; return e; };
+const HEART = 'M12 20s-8-4.7-8-11a4.4 4.4 0 0 1 8-2.5A4.4 4.4 0 0 1 20 9c0 6.3-8 11-8 11z', MARK = 'M6 4h12v16l-6-4-6 4z';
 
 function buildShell() {
-  const v = $('libView');
-  v.append(h('div', { class: 'lv-inner' },
-    h('header', { class: 'lv-head' },
-      h('div', {}, h('h2', {}, 'What you’ve kept'), h('p', { class: 'lv-sub' }, 'Saved in this browser only. Back it up now and then so it travels with you.')),
-      h('div', { class: 'lv-tools' },
-        h('input', { type: 'search', id: 'lvQ', placeholder: 'Search name, species or place', 'aria-label': 'Search the library', oninput: e => { q = e.target.value.toLowerCase(); renderGrid(); } }),
-        h('button', { class: 'btn ghost sm', id: 'lvFav', 'aria-pressed': 'false', onclick: e => { favOnly = !favOnly; e.currentTarget.setAttribute('aria-pressed', favOnly); renderGrid(); } }, '♥ Favorites'),
-        h('select', { 'aria-label': 'Sort', onchange: e => { sort = e.target.value; renderGrid(); } }, h('option', { value: 'new' }, 'Newest'), h('option', { value: 'name' }, 'Name')),
-        h('button', { class: 'btn ghost sm', onclick: () => A.backup().catch(fail) }, '⤓ Back up'),
-        h('label', { class: 'btn ghost sm' }, 'Import', h('input', { type: 'file', accept: 'application/json', hidden: true, onchange: e => { const f = e.target.files[0]; e.target.value = ''; if (f) A.restore(f).then(n => toast(`Imported ${n} item${n === 1 ? '' : 's'}`)).catch(fail); } })))),
-    h('div', { class: 'seg lv-tabs', id: 'lvTabs', role: 'group', 'aria-label': 'Kind' }),
-    h('div', { class: 'lv-grid', id: 'lvGrid' })));
+  $('libView').append(h('div', { class: 'lv' },
+    h('aside', { class: 'panel lv-side' },
+      h('div', { id: 'lvOrb' }),
+      h('div', { class: 'chips', id: 'lvCls', role: 'group', 'aria-label': 'Which animals' }, [['', 'All'], ['bird', 'Birds'], ['insect', 'Insects'], ['amphibian', 'Amphibians']].map(([k, l]) => h('button', { class: 'chip' + (k ? '' : ' on'), onclick: e => { cls = k; $('lvCls').querySelectorAll('.chip').forEach(x => x.classList.toggle('on', x === e.currentTarget)); renderGrid(); } }, l))),
+      h('p', { class: 'sl' }, 'My Library'),
+      h('nav', { class: 'lv-nav', id: 'lvNav' }),
+      h('div', { class: 'lv-store' }, h('p', {}, h('span', {}, 'Storage'), h('span', { id: 'lvUsed' })), h('div', { class: 'bar' }, h('i', { id: 'lvBar' }))),
+      h('div', { class: 'lv-io' },
+        h('button', { class: 'pill', onclick: () => A.backup().catch(fail) }, 'Back up all'),
+        h('label', { class: 'pill' }, 'Import', h('input', { type: 'file', accept: 'application/json', hidden: true, onchange: e => { const f = e.target.files[0]; e.target.value = ''; if (f) A.restore(f).then(n => toast(`Imported ${n} item${n === 1 ? '' : 's'}`)).catch(fail); } }))),
+      h('div', { class: 'scape' })),
+    h('section', { class: 'panel lv-main' },
+      h('div', { class: 'lv-bar' },
+        h('input', { type: 'search', id: 'lvQ', placeholder: 'Search your library…', 'aria-label': 'Search your library', oninput: e => { q = e.target.value.toLowerCase(); renderGrid(); } }),
+        h('button', { class: 'pill', id: 'lvFav', 'aria-pressed': 'false', onclick: e => { favOnly = !favOnly; e.currentTarget.classList.toggle('on', favOnly); e.currentTarget.setAttribute('aria-pressed', favOnly); renderGrid(); } }, icon(HEART), 'Favorites'),
+        h('select', { id: 'lvPlace', 'aria-label': 'Location', onchange: e => { place = e.target.value; renderGrid(); } }),
+        h('select', { 'aria-label': 'Sort', onchange: e => { sort = e.target.value; renderGrid(); } }, h('option', { value: 'new' }, 'Sort: Last edited'), h('option', { value: 'name' }, 'Sort: Name'))),
+      h('div', { class: 'lv-tabs', id: 'lvTabs', role: 'group', 'aria-label': 'Kind' }),
+      h('div', { class: 'lv-list', id: 'lvGrid' }),
+      h('div', { class: 'lv-foot', id: 'lvFoot' }))));
 }
 async function reload() {
   try { items = await all(); } catch (e) { items = []; if (mode === 'library') $('lvGrid').replaceChildren(h('p', { class: 'empty' }, e.message)); }
@@ -95,20 +117,42 @@ async function reload() {
   refreshHearts();
   if (mode === 'library') renderLibrary();
 }
+const setCat = k => { cat = k; picked.clear(); renderLibrary(); };
 function renderLibrary() {
   if (!$('lvGrid')) buildShell();
-  $('lvTabs').replaceChildren(...Object.keys(LABEL).map(k => h('button', { class: cat === k ? 'on' : '', 'aria-pressed': cat === k, onclick: () => { cat = k; renderLibrary(); } }, LABEL[k], ' ', h('span', { class: 'count' }, items.filter(a => a.type === k).length))));
+  const count = k => items.filter(a => a.type === k).length;
+  $('lvTabs').replaceChildren(...Object.entries(KINDS).map(([k, [l, d]]) => h('button', { class: cat === k ? 'on' : '', 'aria-pressed': cat === k, onclick: () => setCat(k) }, icon(d), l)));
+  $('lvNav').replaceChildren(...Object.entries(KINDS).map(([k, [l, d]]) => h('button', { class: cat === k ? 'on' : '', onclick: () => setCat(k) }, icon(d), h('span', {}, l), h('b', {}, count(k)))));
+  const places = [...new Set(items.map(a => a.meta?.place).filter(Boolean))].sort();
+  $('lvPlace').replaceChildren(h('option', { value: '' }, 'All Locations'), ...places.map(p => h('option', { value: p }, p)));
+  $('lvPlace').value = places.includes(place) ? place : (place = '');
+  navigator.storage?.estimate?.().then(({ usage = 0, quota = 0 }) => { const f = b => b > 1e9 ? (b / 1e9).toFixed(1) + ' GB' : (b / 1e6).toFixed(1) + ' MB'; $('lvUsed').textContent = `${f(usage)} of ${f(quota)}`; $('lvBar').style.width = quota ? Math.max(1, usage / quota * 100) + '%' : '0'; });
   renderGrid();
 }
-function renderGrid() {
-  let list = items.filter(a => a.type === cat && (!favOnly || a.fav) && (!q || [a.name, a.meta?.place, a.meta?.station, ...(a.meta?.species || [])].join(' ').toLowerCase().includes(q)));
-  list.sort(sort === 'name' ? (a, b) => a.name.localeCompare(b.name) : (a, b) => b.created - a.created);
-  $('lvGrid').replaceChildren(...(list.length ? list.map(card) : [h('p', { class: 'empty' }, items.some(a => a.type === cat) ? 'Nothing matches.' : EMPTY[cat])]));
-  requestAnimationFrame(() => $('lvGrid').querySelectorAll('canvas[data-id]').forEach(cv => { const a = items.find(x => x.id === cv.dataset.id); if (a) drawWave(cv, bufOf(a), { color: COL(a.meta.cls) }); }));
+function shown() {
+  const list = items.filter(a => a.type === cat && (!favOnly || a.fav) && (!place || a.meta?.place === place) && (!cls || [].concat(a.meta?.cls || []).includes(cls)) && (!q || [a.name, a.meta?.place, a.meta?.station, ...(a.meta?.species || [])].join(' ').toLowerCase().includes(q)));
+  return list.sort(sort === 'name' ? (a, b) => a.name.localeCompare(b.name) : (a, b) => (b.updated || b.created) - (a.updated || a.created));
 }
-const meta = a => a.type === 'sound' ? [a.meta.role, a.meta.place || a.meta.station].filter(Boolean).join(' · ')
-  : a.type === 'kit' ? [a.meta.place, `${a.meta.n} sounds`, `${a.meta.bpm} BPM`, a.meta.key].filter(Boolean).join(' · ')
-  : [a.meta.place, `${a.meta.hits} hits`, `${a.meta.bpm} BPM`, a.meta.key].filter(Boolean).join(' · ');
+function renderGrid() {
+  const list = shown();
+  $('lvGrid').replaceChildren(...(list.length ? list.map(row) : [h('p', { class: 'empty' }, items.some(a => a.type === cat) ? 'Nothing matches.' : EMPTY[cat])]));
+  renderFoot();
+  requestAnimationFrame(() => $('lvGrid').querySelectorAll('canvas[data-id]').forEach(cv => { const a = items.find(x => x.id === cv.dataset.id); if (a) drawWave(cv, bufOf(a), { color: '#e8dcc0' }); }));
+}
+const TYPE = { sound: 'Sound', patch: 'Patch', kit: 'Kit', pattern: 'Pattern', recording: 'Recording' };
+const meta = a => [TYPE[a.type], a.meta.place || a.meta.station, a.type === 'kit' ? `${a.meta.n} sounds` : a.type === 'recording' ? `${a.meta.secs} s` : a.type === 'pattern' ? `${a.meta.bpm} BPM` : a.meta.role].filter(Boolean).join(' • ');
+const thumbOf = a => a.type === 'kit' ? a.data.pads[0]?.src?.sp?.thumbnailUrl : a.data.src?.sp?.thumbnailUrl;
+function openIn(a) {
+  if (a.type === 'kit') { A.loadKit(a); refreshInstrument(`Loaded “${a.name}” from your Library.`); }
+  else if (a.type === 'pattern') { A.loadPattern(a); refreshInstrument(`Loaded “${a.name}”. It plays on the current kit.`); }
+  else if (a.type === 'recording') wavOut(a);
+  else if (A.useSound(a)) refreshInstrument(`${a.name} is now on the ${a.data.role} pad.`);
+  else toast('Make a kit in Discover first.');
+}
+function wavOut(a) {
+  if (a.data.pcm || a.data.ch) save(new Blob([wav(bufOf(a), 24)], { type: 'audio/wav' }), slug(a.name) + '.wav');
+  else A.backup([a]).catch(fail);   // kits and patterns have no single audio file
+}
 function rename(a, el) {
   const inp = h('input', { class: 'lv-rename', value: a.name, 'aria-label': 'Name' }); el.replaceWith(inp); inp.focus(); inp.select();
   let over = false;
@@ -116,27 +160,46 @@ function rename(a, el) {
   inp.addEventListener('keydown', e => { if (e.key === 'Enter') done(true); else if (e.key === 'Escape') done(false); });
   inp.addEventListener('blur', () => done(true), { once: true });
 }
-async function del(a) { await remove(a.id); toast(`Deleted “${a.name}”`, { label: 'Undo', fn: () => put(a) }); }
-function card(a) {
-  const name = h('h3', { class: 'lv-name', title: 'Double-click to rename', ondblclick: () => rename(a, name) }, a.name);
-  const heart = h('button', { class: 'lv-heart' + (a.fav ? ' on' : ''), 'aria-pressed': !!a.fav, 'aria-label': 'Favorite', title: 'Favorite', onclick: () => { a.fav = !a.fav; put(a).catch(fail); } }, a.fav ? '♥' : '♡');
-  const el = h('article', { class: 'lv-card ' + a.type });
-  const acts = h('div', { class: 'lv-acts' });
-  if (a.type === 'sound') {
-    const play = h('button', { class: 'lv-play', 'aria-label': 'Preview' }, '▶');
-    play.addEventListener('click', () => startMon(play, el, async stop => { audioCtx(); return playBuffer(bufOf(a), { rate: 1 / (a.data.tx || 1), gain: Math.min(4, (a.data.params.ng || 1) * (a.data.params.gain || 0.9)), onEnd: stop }); }, a.id).catch(() => { }));
-    el.append(h('div', { class: 'lv-top' }, play, h('canvas', { class: 'lv-wave', 'data-id': a.id })));
-    acts.append(h('button', { class: 'btn sm', onclick: () => A.useSound(a) ? refreshInstrument(`${a.name} is now on the ${a.data.role} pad.`) : toast('Make a kit in Discover first.') }, 'Use on pad'));
-  } else if (a.type === 'kit') {
-    el.append(h('div', { class: 'lv-strip', 'aria-hidden': 'true' }, a.meta.cls.map(c => h('i', { style: `--c:${COL(c)}` }))));
-    acts.append(h('button', { class: 'btn sm', onclick: () => { A.loadKit(a); refreshInstrument(`Loaded “${a.name}” from your Library.`); } }, 'Load'), h('button', { class: 'btn ghost sm', onclick: () => A.duplicate(a).catch(fail) }, 'Duplicate'));
-  } else {
-    el.append(h('div', { class: 'lv-steps', 'aria-hidden': 'true' }, a.data.pattern.flatMap(r => r.map(v => h('i', { class: v ? 'on' : '' })))));
-    acts.append(h('button', { class: 'btn sm', onclick: () => { A.loadPattern(a); refreshInstrument(`Loaded “${a.name}”. It plays on the current kit.`); } }, 'Load'));
-  }
-  acts.append(h('button', { class: 'btn ghost sm', onclick: () => del(a) }, 'Delete'));
-  el.append(h('div', { class: 'lv-row' }, name, heart), h('p', { class: 'lv-meta' }, meta(a)), ...(a.type === 'kit' ? [h('p', { class: 'lv-sp' }, a.meta.species.slice(0, 4).join(', ') + (a.meta.species.length > 4 ? '…' : ''))] : []), acts);
+async function del(list) {
+  for (const a of list) await remove(a.id);
+  picked.clear();
+  toast(list.length === 1 ? `Deleted “${list[0].name}”` : `Deleted ${list.length} items`, { label: 'Undo', fn: () => list.forEach(a => put(a).catch(fail)) });
+}
+function row(a) {
+  const el = h('article', { class: 'lv-row' + (picked.has(a.id) ? ' sel' : '') });
+  const img = thumbOf(a);
+  const thumb = h('span', { class: 'lv-thumb' }, img ? h('img', { src: img, alt: '', loading: 'lazy', onerror: e => e.target.remove() }) : icon(KINDS[a.type][1]));
+  const audible = a.type !== 'kit' && a.type !== 'pattern';
+  const play = h('button', { class: 'round lv-play', 'aria-label': audible ? 'Preview' : 'Load into the instrument', title: audible ? 'Preview' : 'Load into the instrument' }, '▶');
+  play.addEventListener('click', () => audible ? startMon(play, el, async stop => { audioCtx(); return playBuffer(bufOf(a), { rate: 1 / (a.data.tx || 1), gain: a.data.params ? Math.min(4, (a.data.params.ng || 1) * (a.data.params.gain || 0.9)) : 1, onEnd: stop }); }, a.id).catch(() => { }) : openIn(a));
+  const name = h('h3', { title: 'Double-click to rename', ondblclick: () => rename(a, name) }, a.name);
+  const pic = audible ? h('canvas', { class: 'lv-wave', 'data-id': a.id })
+    : h('span', { class: 'lv-steps', 'aria-hidden': 'true' }, a.data.pattern.slice(0, 4).flatMap(r => r.map(v => h('i', { class: v ? 'on' : '' }))));
+  const flag = (key, d, label) => h('button', { class: 'lv-ic' + (a[key] ? ' on' : ''), 'aria-pressed': !!a[key], 'aria-label': label, title: label, onclick: () => { a[key] = !a[key]; put(a).catch(fail); } }, icon(d));
+  el.append(thumb, play, h('span', { class: 'lv-txt' }, name, h('p', {}, meta(a))), pic, flag('fav', HEART, 'Favorite'), flag('mark', MARK, 'Bookmark'),
+    h('details', { class: 'pop right' }, h('summary', { class: 'lv-ic', 'aria-label': 'More' }, '•••'), h('div', { class: 'menu' },
+      h('button', { class: 'pill', onclick: () => openIn(a) }, a.type === 'recording' ? 'Download WAV' : a.type === 'sound' || a.type === 'patch' ? 'Use on pad' : 'Load'),
+      h('button', { class: 'pill', onclick: () => rename(a, name) }, 'Rename'),
+      h('button', { class: 'pill', onclick: () => A.duplicate(a).catch(fail) }, 'Duplicate'),
+      h('button', { class: 'pill', onclick: () => del([a]) }, 'Delete'))));
+  el.addEventListener('click', e => {
+    if (e.target.closest('button, summary, input, .menu')) return;
+    if (picked.has(a.id)) picked.delete(a.id); else picked.add(a.id);
+    el.classList.toggle('sel', picked.has(a.id)); renderFoot();
+  });
   return el;
+}
+function renderFoot() {
+  const list = shown(), sel = list.filter(a => picked.has(a.id)), n = sel.length;
+  const btn = (label, d, fn) => h('button', { class: 'pill', disabled: !n, onclick: fn }, icon(d), label);
+  $('lvFoot').replaceChildren(
+    h('label', {}, h('input', { type: 'checkbox', checked: !!n && n === list.length, onchange: e => { picked.clear(); if (e.target.checked) list.forEach(a => picked.add(a.id)); renderGrid(); } }), ` ${n} selected`),
+    h('span', { class: 'grow' }),
+    btn('Like', HEART, () => sel.forEach(a => { a.fav = true; put(a).catch(fail); })),
+    btn('Save', MARK, () => A.backup(sel).catch(fail)),
+    btn('Duplicate', 'M9 9h10v10H9zM5 15V5h10', () => sel.forEach(a => A.duplicate(a).catch(fail))),
+    btn('Export', 'M12 4v12M7 11l5 5 5-5M5 20h14', () => sel.forEach(wavOut)),
+    btn('Delete', 'M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13', () => del(sel)));
 }
 window.addEventListener('biophony:library', reload);
 reload();
