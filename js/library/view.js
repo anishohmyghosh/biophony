@@ -8,10 +8,11 @@ import { key } from '../studio/music.js';
 import { bpm, swing } from '../studio/sequencer.js';
 import { drawWave } from '../studio/widgets.js';
 import { save, slug, wav } from '../studio/export.js';
+import { PRESETS } from '../studio/concept.js';
 import * as A from './assets.js';
 import { all, put, remove } from './store.js';
 
-let mode = 'discover', cat = 'kit', q = '', favOnly = false, sort = 'new', liked = new Set(), items = [];
+let mode = 'discover', cat = 'preset', q = '', favOnly = false, sort = 'new', liked = new Set(), items = [];
 
 // ---------- small things ----------
 let toastT;
@@ -75,7 +76,7 @@ function bufOf(a) {
   }
   return bufs.get(a.id);
 }
-const KINDS = { sound: ['Sounds', 'M3 12h2M7 8v8M11 4v16M15 8v8M19 10v4'], patch: ['Patches', 'M5 6h14M5 12h14M5 18h14M9 4v4M15 10v4M8 16v4'], kit: ['Kits', 'M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z'], pattern: ['Patterns', 'M4 6v12M9 6v12M14 6v12M19 6v12'], recording: ['Recordings', 'M12 3a3 3 0 0 1 3 3v5a3 3 0 0 1-6 0V6a3 3 0 0 1 3-3zM6 11a6 6 0 0 0 12 0M12 17v4'] };
+const KINDS = { preset: ['Presets', 'M12 3l2.6 5.6 6 .8-4.4 4.2 1.1 6-5.3-2.9-5.3 2.9 1.1-6L3.4 9.4l6-.8z'], sound: ['Sounds', 'M3 12h2M7 8v8M11 4v16M15 8v8M19 10v4'], patch: ['Patches', 'M5 6h14M5 12h14M5 18h14M9 4v4M15 10v4M8 16v4'], kit: ['Kits', 'M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z'], pattern: ['Patterns', 'M4 6v12M9 6v12M14 6v12M19 6v12'], recording: ['Recordings', 'M12 3a3 3 0 0 1 3 3v5a3 3 0 0 1-6 0V6a3 3 0 0 1 3-3zM6 11a6 6 0 0 0 12 0M12 17v4'] };
 const EMPTY = {
   sound: 'No sounds yet. Press the ♡ on any pad in Discover to keep it here.',
   patch: 'No patches yet. Shape a sound in Discover, then press “Save Patch”.',
@@ -83,7 +84,7 @@ const EMPTY = {
   pattern: 'No patterns yet. Write one in Discover, then press “Save Pattern”.',
   recording: 'No recordings yet. In Discover open ••• › Record ambience, make one, then “Save to Library”.',
 };
-let place = '', cls = '';
+let place = '';
 const picked = new Set();
 const icon = d => { const e = h('span', { class: 'ic-wrap' }); e.innerHTML = `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>`; return e; };
 const HEART = 'M12 20s-8-4.7-8-11a4.4 4.4 0 0 1 8-2.5A4.4 4.4 0 0 1 20 9c0 6.3-8 11-8 11z', MARK = 'M6 4h12v16l-6-4-6 4z';
@@ -92,14 +93,13 @@ function buildShell() {
   $('libView').append(h('div', { class: 'lv' },
     h('aside', { class: 'panel lv-side' },
       h('div', { id: 'lvOrb' }),
-      h('div', { class: 'chips', id: 'lvCls', role: 'group', 'aria-label': 'Which animals' }, [['', 'All'], ['bird', 'Birds'], ['insect', 'Insects'], ['amphibian', 'Amphibians']].map(([k, l]) => h('button', { class: 'chip' + (k ? '' : ' on'), onclick: e => { cls = k; $('lvCls').querySelectorAll('.chip').forEach(x => x.classList.toggle('on', x === e.currentTarget)); renderGrid(); } }, l))),
       h('p', { class: 'sl' }, 'My Library'),
       h('nav', { class: 'lv-nav', id: 'lvNav' }),
       h('div', { class: 'lv-store' }, h('p', {}, h('span', {}, 'Storage'), h('span', { id: 'lvUsed' })), h('div', { class: 'bar' }, h('i', { id: 'lvBar' }))),
       h('div', { class: 'lv-io' },
         h('button', { class: 'pill', onclick: () => A.backup().catch(fail) }, 'Back up all'),
         h('label', { class: 'pill' }, 'Import', h('input', { type: 'file', accept: 'application/json', hidden: true, onchange: e => { const f = e.target.files[0]; e.target.value = ''; if (f) A.restore(f).then(n => toast(`Imported ${n} item${n === 1 ? '' : 's'}`)).catch(fail); } }))),
-      h('div', { class: 'scape' })),
+      ),
     h('section', { class: 'panel lv-main' },
       h('div', { class: 'lv-bar' },
         h('input', { type: 'search', id: 'lvQ', placeholder: 'Search your library…', 'aria-label': 'Search your library', oninput: e => { q = e.target.value.toLowerCase(); renderGrid(); } }),
@@ -120,8 +120,8 @@ async function reload() {
 const setCat = k => { cat = k; picked.clear(); renderLibrary(); };
 function renderLibrary() {
   if (!$('lvGrid')) buildShell();
-  const count = k => items.filter(a => a.type === k).length;
-  $('lvTabs').replaceChildren(...Object.entries(KINDS).map(([k, [l, d]]) => h('button', { class: cat === k ? 'on' : '', 'aria-pressed': cat === k, onclick: () => setCat(k) }, icon(d), l)));
+  const count = k => k === 'preset' ? PRESETS.length : items.filter(a => a.type === k).length;
+  $('lvTabs').replaceChildren(...Object.entries(KINDS).map(([k, [l, d]]) => h('button', { class: cat === k ? 'on' : '', 'data-k': k, 'aria-pressed': cat === k, onclick: () => setCat(k) }, icon(d), l)));
   $('lvNav').replaceChildren(...Object.entries(KINDS).map(([k, [l, d]]) => h('button', { class: cat === k ? 'on' : '', onclick: () => setCat(k) }, icon(d), h('span', {}, l), h('b', {}, count(k)))));
   const places = [...new Set(items.map(a => a.meta?.place).filter(Boolean))].sort();
   $('lvPlace').replaceChildren(h('option', { value: '' }, 'All Locations'), ...places.map(p => h('option', { value: p }, p)));
@@ -130,10 +130,16 @@ function renderLibrary() {
   renderGrid();
 }
 function shown() {
-  const list = items.filter(a => a.type === cat && (!favOnly || a.fav) && (!place || a.meta?.place === place) && (!cls || [].concat(a.meta?.cls || []).includes(cls)) && (!q || [a.name, a.meta?.place, a.meta?.station, ...(a.meta?.species || [])].join(' ').toLowerCase().includes(q)));
+  const list = items.filter(a => a.type === cat && (!favOnly || a.fav) && (!place || a.meta?.place === place) && (!q || [a.name, a.meta?.place, a.meta?.station, ...(a.meta?.species || [])].join(' ').toLowerCase().includes(q)));
   return list.sort(sort === 'name' ? (a, b) => a.name.localeCompare(b.name) : (a, b) => (b.updated || b.created) - (a.updated || a.created));
 }
+function presetRow(p) {
+  const open = () => { setMode('discover'); p.run(); };
+  return h('article', { class: 'lv-row preset' }, h('button', { class: 'round lv-play', 'aria-label': `Open ${p.name}`, onclick: open }, '▶'), h('span', { class: 'lv-txt' }, h('h3', {}, p.name), h('p', {}, p.kind)));
+}
 function renderGrid() {
+  $('lvFoot').hidden = cat === 'preset';
+  if (cat === 'preset') return $('lvGrid').replaceChildren(...PRESETS.filter(p => !q || `${p.name} ${p.kind}`.toLowerCase().includes(q)).map(presetRow));
   const list = shown();
   $('lvGrid').replaceChildren(...(list.length ? list.map(row) : [h('p', { class: 'empty' }, items.some(a => a.type === cat) ? 'Nothing matches.' : EMPTY[cat])]));
   renderFoot();

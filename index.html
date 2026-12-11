@@ -62,34 +62,10 @@
       </div>
     </details>
 
-    <div class="side">
-      <div class="chips" id="clsChips" role="group" aria-label="Which animals">
-        <button class="chip on" data-cls="" aria-pressed="true"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19C5 10 11 5 20 4c0 9-5 15-13 15M5 19c3-5 6-7 10-10"/></svg>All</button>
-        <button class="chip" data-cls="bird" aria-pressed="false">Birds</button>
-        <button class="chip" data-cls="insect" aria-pressed="false">Insects</button>
-        <button class="chip" data-cls="amphibian" aria-pressed="false">Amphibians</button>
-      </div>
-      <p class="sl">Time of Day</p>
-      <div class="chips four" id="todChips" role="group" aria-label="Time of day">
-        <button class="chip" data-tod="dawn" aria-pressed="false"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 18h16M7 18a5 5 0 0 1 10 0M12 6v4M9 9l3-3 3 3"/></svg>Dawn</button>
-        <button class="chip" data-tod="day" aria-pressed="false"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 8a4 4 0 1 1 0 8 4 4 0 0 1 0-8zM12 3v2M12 19v2M3 12h2M19 12h2M6 6l1.5 1.5M16.5 16.5 18 18M18 6l-1.5 1.5M7.5 16.5 6 18"/></svg>Day</button>
-        <button class="chip" data-tod="dusk" aria-pressed="false"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 18h16M7 18a5 5 0 0 1 10 0M12 4v4M9 6l3 3 3-3"/></svg>Dusk</button>
-        <button class="chip" data-tod="night" aria-pressed="false"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14a8 8 0 1 1-9-10 6 6 0 0 0 9 10z"/></svg>Night</button>
-      </div>
-      <p class="sl">Discovery Mode</p>
-      <div class="tiles" id="modeTiles" role="group" aria-label="Discovery mode">
-        <button class="tile on" data-m="location" aria-pressed="true"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s-7-6-7-12a7 7 0 0 1 14 0c0 6-7 12-7 12zM12 7a2 2 0 1 1 0 4 2 2 0 0 1 0-4z"/></svg>Location</button>
-        <button class="tile" data-m="habitat" aria-pressed="false"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9c3-3 6 3 9 0s6 3 9 0M3 15c3-3 6 3 9 0s6 3 9 0"/></svg>Habitat</button>
-        <button class="tile" data-m="character" aria-pressed="false"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 8a1.5 1.5 0 1 1 0 .1M17 8a1.5 1.5 0 1 1 0 .1M10 4a1.5 1.5 0 1 1 0 .1M14 4a1.5 1.5 0 1 1 0 .1M12 12c-3 0-6 4-5 7 1 2 3 0 5 0s4 2 5 0c1-3-2-7-5-7z"/></svg>Character</button>
-        <button class="tile" data-m="random" aria-pressed="false"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9zM4 7.5l8 4.5 8-4.5M12 12v9"/></svg>Random</button>
-      </div>
-      <div class="place">
-        <p class="pl-name"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s-7-6-7-12a7 7 0 0 1 14 0c0 6-7 12-7 12z"/></svg><span id="plName">Pick a place</span></p>
-        <p class="pl-text" id="plText">Click the globe, or search for somewhere.</p>
-        <button class="linkish" id="stSite" hidden>site health</button>
-        <button class="gen" id="genKit"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h2M7 8v8M11 4v16M15 8v8M19 10v4"/></svg>Generate Kit</button>
-      </div>
-      <div class="scape" id="scape" role="img" aria-label="A wetland at golden hour"></div>
+    <div class="world">
+      <button class="pill" id="habBtn" aria-pressed="false">Habitats</button>
+      <button class="pill" id="rndBtn">Random place</button>
+      <div id="habKey"></div>
     </div>
     <footer class="player" id="player">
       <button class="pbtn" id="pbtn" aria-label="Play" aria-pressed="false">
@@ -108,7 +84,7 @@
   </section>
 
   <section class="studio" id="studio" aria-label="Instrument">
-    <div class="st-top" hidden><h2 id="stRegion" hidden></h2><p id="stRegionLine" hidden><span id="stRegionSub"></span></p></div>
+    <div class="st-top" hidden><button id="stSite" hidden>site health</button><h2 id="stRegion" hidden></h2><p id="stRegionLine" hidden><span id="stRegionSub"></span></p></div>
     <div class="st-empty" id="stEmpty">
       <h2 class="st-hello">Click anywhere on the globe to hear it.</h2>
       <ol class="st-steps">

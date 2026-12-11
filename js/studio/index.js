@@ -17,6 +17,7 @@ import { autoKey, key } from './music.js';
 import { recBusy, renderRec, resetRecorder } from './recorder.js';
 import { bpm, clearPattern, generate, mutate, pattern, playing, setSwing, setTempo, togglePlay } from './sequencer.js';
 import { clamp } from './util.js';
+import { nearestSanct } from './noaa.js';
 
 window.addEventListener('biophony:mainplay', () => { stopMon(); togglePlay(false); });
 window.addEventListener('biophony:ratelimit', e => {
@@ -47,7 +48,7 @@ window.addEventListener('biophony:pin', e => {
   resetKit(); resetLibrary(); resetRecorder();
   $('recOut').replaceChildren(); $('pads').replaceChildren(); $('editor').replaceChildren(); $('libList').replaceChildren(); $('kitStatus').textContent = e.detail.auto ? `Widened to ${e.detail.near.length} mics within ${kmTxt(e.detail.radius)}…` : '';
   // Nothing within reach (open ocean, ice): say so rather than build from mics thousands of km away.
-  const far = !e.detail.near.length && !e.detail.hydros.length;
+  const far = !e.detail.near.length && !e.detail.hydros.length && !nearestSanct(e.detail.lat, e.detail.lon);
   $('stEmpty').hidden = true; $('stBody').hidden = far; $('stFar').hidden = !far;
   if (far) { suggest(); const c = e.detail.closest; $('stFarMsg').textContent = c ? `No listening stations within ${kmTxt(FAR_KM)} of here. The nearest is ${c.st.name}${c.st.country ? ' in ' + c.st.country : ''}, ${kmTxt(c.km)} away.` : 'No listening stations loaded yet.'; return; }
   renderSeq();

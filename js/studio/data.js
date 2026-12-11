@@ -2,6 +2,7 @@
 import { gql } from '../core/api.js';
 import { $, kmTxt, normCls } from '../core/util.js';
 import { clamp } from './util.js';
+import { nearestSanct, sanctSounds } from './noaa.js';
 
 export const FRAG = `id timestamp confidence species{ id commonName scientificName classification thumbnailUrl } station{ id name country state coords{lat lon} } soundscape{ url startTime endTime duration sampleRate }`;
 const DQ = `query($ids:[ID!],$n:Int,$after:String){ detections(first:$n, after:$after, stationIds:$ids, validSoundscape:true){ pageInfo{ hasNextPage endCursor } nodes{ ${FRAG} } } }`;
@@ -29,6 +30,9 @@ export async function loadPool(more = false) {
   const g = gen;
   poolBusy = (async () => {
     const ids = region.ids;
+    // underwater: right on a sanctuary hydrophone use only it, near one mix it in
+    const site = more ? null : nearestSanct(region.lat, region.lon);
+    if (site) { const sea = await sanctSounds(site, decode).catch(() => []); if (g !== gen) return; pool.push(...sea); if (site.km < 25 && sea.length >= 3) return; }
     if (!ids.length) return;
     const [d, extra] = await Promise.all([gql(DQ, { ids, n: 100, after: more ? poolCursor : null }), more ? null : gql(DQR, { ids }).catch(() => null)]);
     if (g !== gen) return;
@@ -46,8 +50,10 @@ export function decode(snd) {
   if (bufCache.has(url)) { const p = bufCache.get(url); bufCache.delete(url); bufCache.set(url, p); return p; }
   const p = (async () => {
     const sr = clamp(snd.sc.sampleRate || 48000, 8000, 384000);
-    const ab = await (await fetch(url)).arrayBuffer();
-    return new OfflineAudioContext(1, 1, sr).decodeAudioData(ab);
+    const ab = await (await fetch(url, snd.sc.range ? { headers: { Range: snd.sc.range } } : undefined)).arrayBuffer();
+    const buf = await new OfflineAudioContext(1, 1, sr).decodeAudioData(ab);
+    if (snd.sc.range) { const x = buf.getChannelData(0); let pk = 1e-6; for (const v of x) pk = Math.max(pk, Math.abs(v)); for (let i = 0; i < x.length; i++) x[i] *= 0.9 / pk; }   // hydrophones record very quietly
+    return buf;
   })().catch(e => { bufCache.delete(url); throw e; });
   bufCache.set(url, p);
   while (bufCache.size > 30) bufCache.delete(bufCache.keys().next().value);

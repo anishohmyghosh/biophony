@@ -11,7 +11,6 @@ import { generate, mutes, pattern, solos, togglePlay } from './sequencer.js';
 import { NOTE, clamp, pick } from './util.js';
 import { ROLES } from './roles.js';
 
-export const filter = { fn: null };   // set by the Discover side panel
 export let pads = [], selPad = 0, candidates = [], kitBusy = false, widen = false, kitFor = -1;
 export const selectPad = i => { selPad = i; };
 export const setPads = ps => { pads = ps; candidates = []; kitFor = gen; };   // a saved kit replaces the live one (and stops ensureKit rebuilding it)
@@ -81,16 +80,14 @@ export async function buildKit() {
     if (pool.length < 3) { st.textContent = 'Not enough recordings near this pin. Try a busier area, or more mics.'; return; }
     // distinct species first (rarer groups up front), then everything else
     const bySp = new Map(), rest = [];
-    const wanted = filter.fn ? pool.filter(filter.fn) : pool;
-    for (const s of [...(wanted.length >= 8 ? wanted : pool)].sort(() => Math.random() - 0.5)) { if (bySp.has(s.sp.id)) rest.push(s); else bySp.set(s.sp.id, s); }
-    const narrowed = filter.fn && wanted.length < 8;
-    const order = [...[...bySp.values()].filter(s => s.cls !== 'bird').slice(0, 4), ...[...bySp.values()].filter(s => s.cls === 'bird'), ...rest];
+    for (const s of [...pool].sort(() => Math.random() - 0.5)) { if (bySp.has(s.sp.id)) rest.push(s); else bySp.set(s.sp.id, s); }
+    const order = [...[...bySp.values()].filter(s => s.cls !== 'bird').slice(0, 4), ...[...bySp.values()].filter(s => s.cls === 'bird'), ...[...bySp.values()].filter(s => s.cls !== 'bird').slice(4), ...rest];
     const good = [], noisy = []; let tried = 0;
     for (let i = 0; i < order.length && (good.length < 14 || new Set(good.map(c => c.snd.sp.id)).size < 8) && tried < 44; i += 4) {
       const batch = order.slice(i, i + 4); tried += batch.length;
       const res = await mapLimit(batch, 4, analyse);
       if (g !== gen) return;
-      for (const c of res) if (c) (c.ins.label === 'clean' || c.ins.label === 'ok' ? good : c.ins.label === 'noisy' ? noisy : []).push(c);
+      for (const c of res) if (c) (c.snd.sc.range || c.ins.label === 'clean' || c.ins.label === 'ok' ? good : c.ins.label === 'noisy' ? noisy : []).push(c);
       st.textContent = `Checking recordings for noise and silence… ${good.length} clean of ${tried}`;
     }
     const nSp = new Set(good.map(c => c.snd.sp.id)).size;
@@ -104,7 +101,7 @@ export async function buildKit() {
     renderKey(); renderPads(); renderEditor();
     if (!pattern.some(r => r.some(Boolean))) generate($('kStyle').value);
     const nTonal = pads.filter(p => p.m0 != null).length;
-    st.textContent = `Kit from ${new Set(pads.map(p => p.snd.sp.id)).size} species near ${region.label}. ${nTonal} tonal call${nTonal === 1 ? '' : 's'} tuned to ${NOTE[key.root]} ${key.scale}${good.length < 8 ? ', some recordings are noisy here' : ''}. Press space to play.${narrowed ? ' Too few recordings match your filters here, so all are included.' : ''}`;
+    st.textContent = `Kit from ${new Set(pads.map(p => p.snd.sp.id)).size} ${pads.every(p => p.snd.sc.range) ? 'underwater moments' : 'species'} near ${region.label}. ${nTonal} tonal call${nTonal === 1 ? '' : 's'} tuned to ${NOTE[key.root]} ${key.scale}${good.length < 8 ? ', some recordings are noisy here' : ''}. Press space to play.`;
   } catch (e) { st.textContent = 'Could not build a kit: ' + e.message; }
   finally { kitBusy = false; if (widen && g === gen) { widen = false; if (!expandPin()) { markWidened(); if (tab === 'kit') { kitFor = gen; buildKit(); } else kitFor = -1; } } widen = false; }
 }

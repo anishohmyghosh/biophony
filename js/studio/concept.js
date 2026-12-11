@@ -1,43 +1,42 @@
 // The Discover side panel and the transport extras: search, filters, discovery modes, Follow Nature, Humanize.
 import { $, h, kmTxt } from '../core/util.js';
-import { map } from '../globe/map.js';
+import { map, ready } from '../globe/map.js';
 import { dropPin } from '../globe/pin.js';
 import { stations } from '../globe/stations.js';
+import { SANCT } from './noaa.js';
 import { region } from './data.js';
-import { renderPadsMeta, renderEditor, renderSeq } from './kit-view.js';
-import { buildKit, filter, pads } from './kit.js';
-import { STEPS, bpm, notes, pattern, setPattern, stepDur } from './sequencer.js';
+import { renderSeq } from './kit-view.js';
+import { pads } from './kit.js';
+import { STEPS, bpm, generate, notes, pattern, setPattern, stepDur } from './sequencer.js';
 import { ROLES } from './roles.js';
-import { HOURS, clamp, followSteps, inHours, pick, rnd, solarHour } from './util.js';
+import { clamp, followSteps, pick, rnd } from './util.js';
 
-const press = (box, b) => box.querySelectorAll('button').forEach(x => { x.classList.toggle('on', x === b); x.setAttribute('aria-pressed', x === b); });
-const go = (lat, lon) => { map.easeTo({ center: [lon, lat], duration: 900 }); dropPin(lat, lon); };
 
-// ---------- filters: which animals, what time of day ----------
-let cls = '', tod = '';
-function setFilter() { filter.fn = cls || tod ? s => (!cls || s.cls === cls) && (!tod || inHours(solarHour(s), HOURS[tod])) : null; }
-$('clsChips').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; cls = b.dataset.cls; press($('clsChips'), b); setFilter(); });
-$('todChips').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; tod = tod === b.dataset.tod ? '' : b.dataset.tod; press($('todChips'), tod ? b : null); setFilter(); });
+export const go = (lat, lon) => { map.easeTo({ center: [lon, lat], duration: 900 }); dropPin(lat, lon); };
 
-// ---------- discovery mode ----------
-const PLACES = [['Wetland', 25.45, -80.9], ['Forest', 48.0, 8.2], ['Rainforest', 10.43, -84.0], ['Coast', 36.27, -121.8], ['Desert', 32.25, -110.9]];
-const CHARACTER = { 'As recorded': { mix: 0 }, Instrument: { mix: 1 }, Deep: { mix: 1, shift: -7, lp: 3500 }, Bright: { mix: 1, shift: 5, hp: 600 } };
-function options(list) { $('modeOpts')?.remove(); if (list) $('modeTiles').after(h('div', { class: 'chips', id: 'modeOpts' }, list.map(([label, fn]) => h('button', { class: 'chip', onclick: e => { press($('modeOpts'), e.currentTarget); fn(); } }, label)))); }
-function character(c) {
-  for (const p of pads) {
-    if (p.locked) continue;
-    p.base0 ??= { pitch: p.pitch, hp: p.hp, lp: p.lp };
-    p.mix = c.mix; p.pitch = p.base0.pitch + (c.shift || 0); p.hp = c.hp || p.base0.hp; p.lp = c.lp || p.base0.lp;
-  }
-  renderPadsMeta(); renderEditor();
-}
-$('modeTiles').addEventListener('click', e => {
-  const b = e.target.closest('button'); if (!b) return;
-  press($('modeTiles'), b);
-  const m = b.dataset.m;
-  options(m === 'habitat' ? PLACES.map(([n, lat, lon]) => [n, () => go(lat, lon)]) : m === 'character' ? Object.entries(CHARACTER).map(([n, c]) => [n, () => character(c)]) : null);
-  if (m === 'random') { const all = [...stations.values()]; if (all.length) { const s = pick(all); go(s.lat, s.lon); } }
+// ---------- the world: habitat colours, a random place, the sanctuary hydrophones ----------
+$('habKey').append($('legend'));
+$('habBtn').addEventListener('click', e => {
+  const on = e.currentTarget.getAttribute('aria-pressed') !== 'true';
+  const r = document.querySelector(`input[name=sat][value=${on ? 'eco' : 'none'}]`); r.checked = true; r.dispatchEvent(new Event('change', { bubbles: true }));
+  if (on) ready.then(() => map.setPaintProperty('sat', 'raster-opacity', 0.9));
 });
+document.querySelectorAll('input[name=sat]').forEach(r => r.addEventListener('change', () => { const on = r.value === 'eco'; $('habBtn').classList.toggle('on', on); $('habBtn').setAttribute('aria-pressed', on); }));
+$('rndBtn').addEventListener('click', () => { const all = [...stations.values()]; if (all.length) { const s = pick(all); go(s.lat, s.lon); } });
+ready.then(() => {
+  map.addSource('sanct', { type: 'geojson', data: { type: 'FeatureCollection', features: SANCT.map(s => ({ type: 'Feature', properties: {}, geometry: { type: 'Point', coordinates: [s.lon, s.lat] } })) } });
+  map.addLayer({ id: 'sanct', type: 'circle', source: 'sanct', paint: { 'circle-radius': 6, 'circle-color': '#62a6d9', 'circle-stroke-color': '#e6f4ff', 'circle-stroke-width': 1.5 } });
+});
+// the listening bar only appears while something is playing
+for (const ev of ['play', 'pause', 'ended', 'emptied']) $('audio').addEventListener(ev, () => $('player').classList.toggle('live', !$('audio').paused));
+
+// ---------- presets, listed in the Library ----------
+export const PRESETS = [
+  ...[['Everglades', 'Wetland', 25.45, -80.9], ['Costa Rica', 'Rainforest', 10.43, -84.0], ['Black Forest', 'Forest', 48.0, 8.2], ['Big Sur', 'Coast', 36.27, -121.8], ['Sonoran Desert', 'Desert', 32.25, -110.9]]
+    .map(([name, kind, lat, lon]) => ({ name, kind: `Place • ${kind}`, run: () => go(lat, lon) })),
+  ...SANCT.filter(s => ['sb01', 'mb01', 'hi01', 'gr01'].includes(s.id)).map(s => ({ name: s.name, kind: 'Underwater • NOAA hydrophone', run: () => go(s.lat, s.lon) })),
+  ...['House', 'Boom bap', 'Breakbeat', 'Techno', 'Dembow', 'Dawn chorus'].map(n => ({ name: n, kind: 'Beat • plays on the current kit', run: () => { $('kStyle').value = n; generate(n); } })),
+];
 
 // ---------- search a place (OpenStreetMap Nominatim, only when you press Return) ----------
 $('findForm').addEventListener('submit', async e => {
@@ -51,12 +50,6 @@ $('findForm').addEventListener('submit', async e => {
   } catch { msg.textContent = 'Search is unavailable. Click the globe instead.'; }
 });
 
-window.addEventListener('biophony:pin', e => {
-  const p = e.detail, n = p.near.length;
-  $('plName').textContent = p.label;
-  $('plText').textContent = n ? `${n} listening station${n > 1 ? 's' : ''} within ${kmTxt(p.radius)}, recording what lives there.` : 'No listening stations close to here.';
-});
-$('genKit').addEventListener('click', () => { if (region) buildKit(); else { const c = map.getCenter(); go(c.lat, c.lng); } });
 // Open on a real place so the instrument is there to play, once the station list has arrived.
 const first = () => { if (region) return window.removeEventListener('biophony:data', first); if (stations.size) { window.removeEventListener('biophony:data', first); go(25.45, -80.9); } };
 window.addEventListener('biophony:data', first);
@@ -76,9 +69,8 @@ $('kHuman').addEventListener('click', () => {
 });
 
 // ---------- header and popovers ----------
-const lib = tab => { document.querySelector('.mode[data-mode="library"]').click(); setTimeout(() => $('lvTabs')?.children[tab]?.click(), 0); };
-$('hFav').addEventListener('click', () => lib(0));
-$('hKits').addEventListener('click', () => lib(2));
+const lib = k => { document.querySelector('.mode[data-mode="library"]').click(); setTimeout(() => document.querySelector(`#lvTabs [data-k=${k}]`)?.click(), 0); };
+$('hFav').addEventListener('click', () => lib('sound'));
+$('hKits').addEventListener('click', () => lib('kit'));
 $('hLayers').addEventListener('click', () => { document.querySelector('.mode[data-mode="discover"]').click(); const d = document.querySelector('details.layers'); d.open = !d.open; });
 document.addEventListener('click', e => document.querySelectorAll('details.pop[open]').forEach(d => { if (!d.contains(e.target)) d.open = false; }));
-$('scape').title = 'Cypress sunset, Everglades. National Park Service photo, G. Gardner (public domain).';
