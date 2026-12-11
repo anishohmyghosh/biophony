@@ -52,7 +52,7 @@ export function decode(snd) {
     const sr = clamp(snd.sc.sampleRate || 48000, 8000, 384000);
     const ab = await (await fetch(url, snd.sc.range ? { headers: { Range: snd.sc.range } } : undefined)).arrayBuffer();
     const buf = await new OfflineAudioContext(1, 1, sr).decodeAudioData(ab);
-    if (snd.sc.range) { const x = buf.getChannelData(0); let pk = 1e-6; for (const v of x) pk = Math.max(pk, Math.abs(v)); for (let i = 0; i < x.length; i++) x[i] *= 0.9 / pk; }   // hydrophones record very quietly
+    if (snd.sc.range) { const x = buf.getChannelData(0), R = 1 - 2 * Math.PI * 30 / sr; for (let i = 0, px = x[0], y = 0; i < x.length; i++) { const v = x[i]; y = v - px + R * y; px = v; x[i] = y; } let pk = 1e-6; for (const v of x) pk = Math.max(pk, Math.abs(v)); for (let i = 0; i < x.length; i++) x[i] *= 0.9 / pk; }   // hydrophones record very quietly
     return buf;
   })().catch(e => { bufCache.delete(url); throw e; });
   bufCache.set(url, p);

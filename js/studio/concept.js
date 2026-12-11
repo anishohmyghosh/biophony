@@ -5,7 +5,7 @@ import { dropPin } from '../globe/pin.js';
 import { stations } from '../globe/stations.js';
 import { SANCT } from './noaa.js';
 import { region } from './data.js';
-import { renderSeq } from './kit-view.js';
+import { renderLoading, renderSeq } from './kit-view.js';
 import { pads } from './kit.js';
 import { STEPS, bpm, generate, notes, pattern, setPattern, stepDur } from './sequencer.js';
 import { ROLES } from './roles.js';
@@ -50,6 +50,9 @@ $('findForm').addEventListener('submit', async e => {
   } catch { msg.textContent = 'Search is unavailable. Click the globe instead.'; }
 });
 
+// Show the instrument's shape straight away, while the station list arrives.
+$('stEmpty').hidden = true; $('stBody').hidden = false;
+if (!region) { renderLoading(-1); $('kitStatus').textContent = 'Finding listening stations…'; }
 // Open on a real place so the instrument is there to play, once the station list has arrived.
 const first = () => { if (region) return window.removeEventListener('biophony:data', first); if (stations.size) { window.removeEventListener('biophony:data', first); go(25.45, -80.9); } };
 window.addEventListener('biophony:data', first);

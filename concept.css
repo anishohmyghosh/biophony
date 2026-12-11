@@ -205,3 +205,28 @@ body { background: radial-gradient(120% 80% at 50% 0%, #131d18 0%, var(--bg) 60%
 #lvOrb { flex-basis: clamp(240px, 34vh, 330px); overflow: hidden; } #lvOrb .orb { min-height: 0; }
 #habKey .legend { aspect-ratio: 1.7; overflow: hidden; padding: 0; } #habKey img { width: 100%; height: 100%; object-fit: cover; object-position: center 62%; }
 .sl { margin-top: 4px; }
+
+/* loading */
+#kitProg { display: block; width: 100%; height: 4px; margin: 10px 0 0; border: 0; border-radius: 4px; overflow: hidden; appearance: none; -webkit-appearance: none; background: #26322c; visibility: hidden; }
+#kitProg.on { visibility: visible; }
+#kitProg::-webkit-progress-bar { background: #26322c; }
+#kitProg::-webkit-progress-value { background: linear-gradient(90deg, #b8935a, var(--teal)); transition: width .4s ease; }
+#kitProg:indeterminate { background: linear-gradient(90deg, #26322c 30%, var(--teal) 50%, #26322c 70%) 0 0 / 300% 100%; animation: slide 1.4s linear infinite; }
+#kitProg:indeterminate::-webkit-progress-bar { background: transparent; }
+.shimmer { position: relative; overflow: hidden; }
+.shimmer::after, #st-kit.busy .pad-wrap:not(.locked) > .pad:not(.ghost)::after { content: ""; position: absolute; inset: 0; z-index: 2; pointer-events: none; background: linear-gradient(100deg, transparent 30%, rgba(243,234,212,.09) 50%, transparent 70%) 0 0 / 300% 100%; animation: slide 1.4s linear infinite; }
+@keyframes slide { from { background-position: 100% 0; } to { background-position: 0 0; } }
+#st-kit.busy .pad-wrap:not(.locked) > .pad:not(.ghost) { opacity: .55; }
+#pads .pad.ghost { display: flex; flex-direction: column; justify-content: flex-end; gap: 8px; padding: 0 10px 14px; opacity: 1; }
+.pad.ghost i, .pad.ghost b { display: block; border-radius: 4px; background: #232d28; }
+.pad.ghost i { height: 26px; } .pad.ghost b { height: 10px; width: 65%; } #pads .pad.ghost .pad-role { color: var(--muted); padding: 0; }
+.ed-ghost { display: flex; flex-direction: column; gap: 12px; flex: 1; } .ed-ghost i { display: block; height: 18px; border-radius: 8px; background: #232d28; }
+.ed-ghost .wave { height: 84px; } .ed-ghost .knobs-g { height: 76px; }
+#pads .pad-img { opacity: 0; transition: opacity .35s ease; } #pads .pad-img.in { opacity: .42; }
+@media (prefers-reduced-motion: reduce) { .shimmer::after, #st-kit.busy .pad-wrap > .pad::after, #kitProg:indeterminate { animation: none; } #pads .pad-img { transition: none; } }
+
+/* bird photos in one green: the photo supplies light and shade, the pad supplies the colour */
+#pads .pad { background: #17392a; isolation: isolate; }
+#pads .pad.sel { background: #1f4a36; }
+#pads .pad-img { filter: contrast(1.05); mix-blend-mode: luminosity; }
+#pads .pad-img.in { opacity: .6; }

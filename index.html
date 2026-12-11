@@ -85,7 +85,7 @@
 
   <section class="studio" id="studio" aria-label="Instrument">
     <div class="st-top" hidden><button id="stSite" hidden>site health</button><h2 id="stRegion" hidden></h2><p id="stRegionLine" hidden><span id="stRegionSub"></span></p></div>
-    <div class="st-empty" id="stEmpty">
+    <div class="st-empty" id="stEmpty" hidden>
       <h2 class="st-hello">Click anywhere on the globe to hear it.</h2>
       <ol class="st-steps">
         <li><b>1</b><span>Hear what the nearest mics recorded</span></li>
@@ -103,7 +103,7 @@
       <div class="st-suggest" id="stFarSuggest"></div>
     </div>
 
-    <div id="stBody" hidden>
+    <div id="stBody">
     <section class="st-pane" id="st-kit">
       <div class="panel fk">
         <div class="fk-head">
@@ -120,6 +120,7 @@
             </div>
           </details>
         </div>
+        <progress id="kitProg" max="1" aria-label="Loading sounds"></progress>
         <p class="st-status" id="kitStatus" role="status"></p>
         <div class="pads" id="pads"></div>
       </div>

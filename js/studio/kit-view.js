@@ -14,11 +14,24 @@ const svg = d => { const e = h('span', { class: 'ic-wrap' }); e.innerHTML = `<sv
 const dist = s => { const c = s.st?.coords; if (!c || !region || region.lat == null) return s.st?.country || 'Commons'; return kmTxt(haversine(region.lat, region.lon, c.lat, c.lon)); };
 function haversine(a, b, c, d) { const r = Math.PI / 180, x = Math.sin((c - a) * r / 2) ** 2 + Math.cos(a * r) * Math.cos(c * r) * Math.sin((d - b) * r / 2) ** 2; return 12742 * Math.asin(Math.sqrt(x)); }
 function pick(i) { selectPad(i); document.querySelectorAll('.pad').forEach((x, k) => x.classList.toggle('sel', k === i)); document.querySelectorAll('.rs-name').forEach((x, k) => x.classList.toggle('sel', k === i)); renderEditor(); }
+// While sounds load: a progress bar and placeholder pads the same size as the real ones, so nothing jumps.
+// frac: 0..1, -1 when the length of the wait is unknown, null when finished.
+export function renderLoading(frac) {
+  const on = frac != null, bar = $('kitProg');
+  bar.classList.toggle('on', on);
+  if (on && frac >= 0) bar.value = frac; else bar.removeAttribute('value');
+  $('st-kit').classList.toggle('busy', on); $('st-kit').setAttribute('aria-busy', on);
+  $('kNew').disabled = on;
+  if (on && !pads.length) {
+    $('pads').replaceChildren(...ROLES.map(r => h('div', { class: 'pad-wrap' }, h('div', { class: 'pad ghost shimmer', 'aria-hidden': 'true' }, h('i'), h('span', { class: 'pad-role' }, r.name), h('b')))));
+    $('editor').replaceChildren(h('div', { class: 'ed-ghost', 'aria-hidden': 'true' }, h('i', { class: 'shimmer' }), h('i', { class: 'shimmer wave' }), h('i', { class: 'shimmer' }), h('i', { class: 'shimmer knobs-g' })));
+  } else if (!on && !pads.length) { $('pads').replaceChildren(); renderEditor(); }
+}
 export function renderPads() {
   const el = $('pads');
   el.replaceChildren(...pads.map((p, i) => {
     const b = h('button', { class: 'pad' + (i === selPad ? ' sel' : ''), 'data-i': i, title: `${p.role.name}: ${p.snd.sp.commonName}. Key ${p.role.key}` },
-      p.snd.sp.thumbnailUrl && h('img', { class: 'pad-img', src: p.snd.sp.thumbnailUrl, alt: '', loading: 'lazy', draggable: 'false', onerror: e => e.target.remove() }),
+      p.snd.sp.thumbnailUrl && h('img', { class: 'pad-img', src: p.snd.sp.thumbnailUrl, alt: '', onload: e => e.target.classList.add('in'), draggable: 'false', onerror: e => e.target.remove() }),
       h('canvas', { class: 'pad-wave' }),
       h('span', { class: 'pad-role' }, p.role.name),
       h('span', { class: 'pad-sp' }, `${p.snd.sp.commonName} · ${dist(p.snd)}`));
@@ -28,7 +41,7 @@ export function renderPads() {
     b.addEventListener('drop', e => { e.preventDefault(); b.classList.remove('drop'); const s = pool.find(x => x.id === e.dataTransfer.getData('text/x-biophony')); if (s) { selectPad(i); swapPad(i, s); } });
     const lock = h('button', { class: 'pad-lock' + (p.locked ? ' on' : ''), 'aria-pressed': !!p.locked, 'aria-label': `Lock ${p.role.name}`, title: 'Lock: keep this sound when you regenerate' }, svg(p.locked ? 'M7 11h10v9H7zM9 11V8a3 3 0 0 1 6 0v3' : 'M7 11h10v9H7zM9 11V8a3 3 0 0 1 6-1'));
     lock.addEventListener('click', () => { p.locked = !p.locked; renderPads(); });
-    return h('div', { class: 'pad-wrap' }, b, lock, h('span', { class: 'pad-heart', role: 'button', tabindex: '0', 'data-i': i, 'aria-pressed': 'false', 'aria-label': 'Like this sound', title: 'Keep this sound in your Library' }, '♡'));
+    return h('div', { class: 'pad-wrap' + (p.locked ? ' locked' : '') }, b, lock, h('span', { class: 'pad-heart', role: 'button', tabindex: '0', 'data-i': i, 'aria-pressed': 'false', 'aria-label': 'Like this sound', title: 'Keep this sound in your Library' }, '♡'));
   }));
   $('fkSub').textContent = `${pads.length} sounds from nearby recordings`;
   requestAnimationFrame(() => el.querySelectorAll('.pad-wave').forEach((cv, i) => drawWave(cv, pads[i].slice, { color: i === selPad ? '#f2b45a' : '#e8dcc0' })));

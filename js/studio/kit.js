@@ -5,8 +5,9 @@ import { bestOnset, features, inspect, makeSlice, mono, onsets } from './analysi
 import { audioCtx, ctx, master } from './audio.js';
 import { TX, decode, gen, loadPool, mapLimit, markWidened, pool, poolMore, region, widenDone } from './data.js';
 import { tab } from './index.js';
-import { renderEditor, renderKey, renderPads } from './kit-view.js';
+import { renderEditor, renderKey, renderLoading, renderPads } from './kit-view.js';
 import { autoKey, key, kickHz, semis, tune } from './music.js';
+import { nearestSanct } from './noaa.js';
 import { generate, mutes, pattern, solos, togglePlay } from './sequencer.js';
 import { NOTE, clamp, pick } from './util.js';
 import { ROLES } from './roles.js';
@@ -74,7 +75,8 @@ export async function buildKit() {
   const g = gen, st = $('kitStatus');
   togglePlay(false);
   try {
-    st.textContent = 'Collecting recordings from the mics around the pin…';
+    renderLoading(-1);
+    st.textContent = nearestSanct(region.lat, region.lon) ? 'Downloading hydrophone audio. This one can take 20 seconds…' : 'Collecting recordings from the mics around the pin…';
     if (!pool.length) await loadPool();
     if (g !== gen) return;
     if (pool.length < 3) { st.textContent = 'Not enough recordings near this pin. Try a busier area, or more mics.'; return; }
@@ -89,6 +91,7 @@ export async function buildKit() {
       if (g !== gen) return;
       for (const c of res) if (c) (c.snd.sc.range || c.ins.label === 'clean' || c.ins.label === 'ok' ? good : c.ins.label === 'noisy' ? noisy : []).push(c);
       st.textContent = `Checking recordings for noise and silence… ${good.length} clean of ${tried}`;
+      renderLoading(0.2 + 0.8 * Math.min(1, Math.max(good.length / 14, tried / Math.min(44, order.length))));
     }
     const nSp = new Set(good.map(c => c.snd.sp.id)).size;
     if (nSp < 6 && widenDone !== gen) { widen = true; st.textContent = `Only ${nSp} clean species within ${kmTxt(region.radius)}. Widening the circle…`; return; }
@@ -103,11 +106,12 @@ export async function buildKit() {
     const nTonal = pads.filter(p => p.m0 != null).length;
     st.textContent = `Kit from ${new Set(pads.map(p => p.snd.sp.id)).size} ${pads.every(p => p.snd.sc.range) ? 'underwater moments' : 'species'} near ${region.label}. ${nTonal} tonal call${nTonal === 1 ? '' : 's'} tuned to ${NOTE[key.root]} ${key.scale}${good.length < 8 ? ', some recordings are noisy here' : ''}. Press space to play.`;
   } catch (e) { st.textContent = 'Could not build a kit: ' + e.message; }
-  finally { kitBusy = false; if (widen && g === gen) { widen = false; if (!expandPin()) { markWidened(); if (tab === 'kit') { kitFor = gen; buildKit(); } else kitFor = -1; } } widen = false; }
+  finally { if (g === gen && !widen) renderLoading(null); kitBusy = false; if (widen && g === gen) { widen = false; if (!expandPin()) { markWidened(); if (tab === 'kit') { kitFor = gen; buildKit(); } else kitFor = -1; } } widen = false; }
 }
 export async function swapPad(i, snd) {
   const p = pads[i]; if (!p) return;
   const st = $('kitStatus'); st.textContent = 'Analysing new sound…';
+  document.querySelectorAll('#pads .pad')[i]?.classList.add('shimmer');
   let c;
   if (snd) c = await analyse(snd);
   else {
@@ -118,7 +122,7 @@ export async function swapPad(i, snd) {
       if (poolMore) await loadPool(true);
       const s = pool.filter(x => !used.has(x.id) && !candidates.some(y => y.snd.id === x.id));
       for (const x of s.slice(0, 8)) { const r = await analyse(x).catch(() => null); if (r && r.ins.label !== 'silent') { candidates.push(r); if (!c && (r.ins.label !== 'noisy')) c = r; } }
-      if (!c) { st.textContent = 'No more clean sounds near this pin.'; return; }
+      if (!c) { st.textContent = 'No more clean sounds near this pin.'; document.querySelectorAll('#pads .pad')[i]?.classList.remove('shimmer'); return; }
     }
   }
   const keep = { locked: p.locked, mix: p.mix, gain: p.gain, A: p.A, D: p.D, S: p.S, R: p.R, hp: p.hp, lp: p.lp, body: p.body };
