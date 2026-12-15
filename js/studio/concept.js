@@ -1,4 +1,4 @@
-// The Discover side panel and the transport extras: search, filters, discovery modes, Follow Nature, Humanize.
+// The Discover side panel and the transport extras: search, filters, discovery modes, Humanize.
 import { $, h, kmTxt } from '../core/util.js';
 import { map, ready } from '../globe/map.js';
 import { dropPin } from '../globe/pin.js';
@@ -6,10 +6,8 @@ import { stations } from '../globe/stations.js';
 import { SANCT } from './noaa.js';
 import { region } from './data.js';
 import { renderLoading, renderSeq } from './kit-view.js';
-import { pads } from './kit.js';
-import { STEPS, bpm, generate, notes, pattern, setPattern, stepDur } from './sequencer.js';
-import { ROLES } from './roles.js';
-import { clamp, followSteps, pick, rnd } from './util.js';
+import { generate, notes, pattern, setPattern } from './sequencer.js';
+import { clamp, pick, rnd } from './util.js';
 
 
 export const go = (lat, lon) => { map.easeTo({ center: [lon, lat], duration: 900 }); dropPin(lat, lon); };
@@ -59,14 +57,6 @@ window.addEventListener('biophony:data', first);
 first();
 
 // ---------- transport extras ----------
-// Follow Nature: each row takes its hits from where sounds actually start inside that pad's recording.
-$('kFollow').addEventListener('click', () => {
-  if (!pads.length) return;
-  const rows = ROLES.map((r, i) => pads[i] ? followSteps(pads[i].onsets, pads[i].t0, pads[i].tx, stepDur(), r.k === 'crash' ? 1 : r.k === 'kick' || r.k === 'low' ? 4 : 8) : Array(STEPS).fill(0));
-  if (rows[0]) rows[0][0] = 1;
-  setPattern(rows, ROLES.map(() => Array(STEPS).fill(0))); renderSeq();
-  $('kitStatus').textContent = `Pattern taken from the timing inside each recording, snapped to ${bpm} BPM.`;
-});
 $('kHuman').addEventListener('click', () => {
   setPattern(pattern.map(r => r.map((v, j) => v ? +clamp(v + rnd(-0.14, 0.14) - (j % 2 ? 0.04 : 0), 0.35, 1).toFixed(2) : 0)), notes); renderSeq();
 });
@@ -74,6 +64,28 @@ $('kHuman').addEventListener('click', () => {
 // ---------- header and popovers ----------
 const lib = k => { document.querySelector('.mode[data-mode="library"]').click(); setTimeout(() => document.querySelector(`#lvTabs [data-k=${k}]`)?.click(), 0); };
 $('hFav').addEventListener('click', () => lib('sound'));
-$('hKits').addEventListener('click', () => lib('kit'));
-$('hLayers').addEventListener('click', () => { document.querySelector('.mode[data-mode="discover"]').click(); const d = document.querySelector('details.layers'); d.open = !d.open; });
 document.addEventListener('click', e => document.querySelectorAll('details.pop[open]').forEach(d => { if (!d.contains(e.target)) d.open = false; }));
+
+
+// The kit sentence ("Kit from 8 species near …") becomes a hover note; only problems stay visible.
+{
+  const st = $('kitStatus'), head = document.querySelector('.fk-head h2');
+  new MutationObserver(() => { const t = st.textContent.trim(); st.classList.toggle('err', /could not|couldn|failed|no sounds|not enough|error|offline/i.test(t)); if (t && !st.classList.contains('err') && head) head.title = t; }).observe(st, { childList: true, characterData: true, subtree: true });
+}
+
+
+// The layers button sits on the globe, level with the zoom controls on the other side.
+{
+  const orb = document.querySelector('.orb'), ly = orb.querySelector('.layers');
+  const place = () => {
+    const z = orb.querySelector('.maplibregl-ctrl-zoom-in')?.closest('.maplibregl-ctrl-group'); if (!z) return;
+    const o = orb.getBoundingClientRect(), r = z.getBoundingClientRect(), top = Math.round(r.top - o.top + (r.height - 34) / 2);
+    ly.style.top = top + 'px'; ly.style.bottom = 'auto';
+    // the menu opens upward: never taller than the room above the button inside the panel
+    const pan = orb.closest('.globe').getBoundingClientRect();
+    ly.style.setProperty('--room', Math.max(140, Math.round(o.top + top - pan.top - 52)) + 'px');
+  };
+  ly.addEventListener('toggle', place);
+  ready.then(() => { place(); map.on('resize', place); });
+  new ResizeObserver(place).observe(orb);
+}

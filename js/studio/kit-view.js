@@ -61,28 +61,67 @@ export function renderEditor() {
   const cv = h('canvas', { class: 'src-wave', title: 'Click to move the start of the sound' });
   const K = (k, label, min, max, opt) => knob({ label, min, max, value: p[k], def: opt.def ?? p.role[k] ?? p[k], log: opt.log, step: opt.step, fmt: opt.fmt, onInput: v => { p[k] = v; }, onChange: () => { renderPadsMeta(); play(); } });
   const startK = () => knob({ label: 'Start', min: 0, max: Math.max(0.01, p.buf.duration - 0.05), value: p.t0, def: p.t0, fmt: v => `${v.toFixed(2)} s`, onInput: v => { p.t0 = v; }, onChange: () => { reslice(p); renderPadsMeta(); draw(); play(); } });
+  const ico = (d, cls = 'ic') => { const s = h('span', { class: 'ico' }); s.innerHTML = `<svg class="${cls}" viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>`; return s; };
   const bodies = {
     Sample: () => [K('pitch', 'Tune', -48, 24, { step: 1, fmt: st, def: p.pitch }), startK(), K('D', 'Decay', 0.005, 2, { log: true, fmt: ms }), K('R', 'Release', 0.005, 2, { log: true, fmt: ms }), K('gain', 'Gain', 0, 2, { fmt: gdb, def: 1 })],
-    Shape: () => [K('A', 'Attack', 0.001, 0.5, { log: true, fmt: ms }), K('D', 'Decay', 0.005, 2, { log: true, fmt: ms }), K('S', 'Sustain', 0, 1, { fmt: pct }), K('R', 'Release', 0.005, 2, { log: true, fmt: ms })],
-    Filter: () => [K('hp', 'Low cut', 20, 12000, { log: true, fmt: hz }), K('lp', 'High cut', 200, 20000, { log: true, fmt: hz })],
-    FX: () => [K('body', 'Body', 0, 1, { fmt: pct, def: p.role.body || 0 })],
+    Shape: () => [envGraph()],
+    FX: () => [K('body', 'Body', 0, 1, { fmt: pct, def: p.role.body || 0 }), K('hp', 'Low cut', 20, 12000, { log: true, fmt: hz }), K('lp', 'High cut', 200, 20000, { log: true, fmt: hz })],
   };
+  // The envelope as a graph: drag the three points. Each stage owns a slot of the width, so a stage's time is its point's position in that slot (log scale).
+  function envGraph() {
+    const NS = 'http://www.w3.org/2000/svg', W = 300, H = 104, T = 14, B = 92, hold = 56;
+    const slot = { A: [8, 78, 0.001, 0.5], D: [78, 158, 0.005, 2], R: [158 + hold, 288, 0.005, 2] };
+    const X = (k, v) => { const [x0, x1, lo, hi] = slot[k]; return x0 + (x1 - x0) * Math.log(v / lo) / Math.log(hi / lo); };
+    const V = (k, x) => { const [x0, x1, lo, hi] = slot[k]; return lo * Math.pow(hi / lo, clamp((x - x0) / (x1 - x0), 0, 1)); };
+    const Y = s => B - (B - T) * s;
+    const el2 = (tag, at) => { const n = document.createElementNS(NS, tag); for (const k in at) n.setAttribute(k, at[k]); return n; };
+    const svg = el2('svg', { viewBox: `0 0 ${W} ${H}`, class: 'env', role: 'group', 'aria-label': 'Envelope: attack, decay, sustain, release' });
+    const area = el2('path', { class: 'env-area' }), line = el2('path', { class: 'env-line' });
+    const read = h('p', { class: 'env-read' });
+    const pts = { A: el2('circle', { r: 7, class: 'env-pt', tabindex: 0 }), D: el2('circle', { r: 7, class: 'env-pt', tabindex: 0 }), R: el2('circle', { r: 7, class: 'env-pt', tabindex: 0 }) };
+    const tips = { A: 'Attack: drag left or right', D: 'Decay and sustain: drag left or right for decay, up or down for sustain', R: 'Release: drag left or right' };
+    const upd = () => {
+      const xa = X('A', p.A), xd = X('D', p.D), xr = X('R', p.R), ys = Y(p.S);
+      const d = `M8 ${B} L${xa} ${T} L${xd} ${ys} L${158 + hold} ${ys} L${xr} ${B}`;
+      line.setAttribute('d', d); area.setAttribute('d', d + ` L8 ${B} Z`);
+      pts.A.setAttribute('cx', xa); pts.A.setAttribute('cy', T); pts.D.setAttribute('cx', xd); pts.D.setAttribute('cy', ys); pts.R.setAttribute('cx', xr); pts.R.setAttribute('cy', B);
+      read.textContent = `A ${ms(p.A)} · D ${ms(p.D)} · S ${pct(p.S)} · R ${ms(p.R)}`;
+    };
+    svg.append(el2('line', { x1: 8, x2: 288, y1: B, y2: B, class: 'env-base' }), area, line, ...Object.entries(pts).map(([k, c]) => { const t = el2('title', {}); t.textContent = tips[k]; c.append(t); return c; }));
+    const local = e => { const r = svg.getBoundingClientRect(); return { x: (e.clientX - r.left) * W / r.width, y: (e.clientY - r.top) * H / r.height }; };
+    for (const k of ['A', 'D', 'R']) {
+      const c = pts[k];
+      c.addEventListener('pointerdown', e => {
+        e.preventDefault(); c.setPointerCapture(e.pointerId); c.classList.add('drag');
+        const move = ev => { const q = local(ev); p[k] = V(k, q.x); if (k === 'D') p.S = clamp((B - q.y) / (B - T), 0, 1); upd(); };
+        const up = () => { c.classList.remove('drag'); c.removeEventListener('pointermove', move); c.removeEventListener('pointerup', up); c.removeEventListener('pointercancel', up); renderPadsMeta(); play(); };
+        c.addEventListener('pointermove', move); c.addEventListener('pointerup', up); c.addEventListener('pointercancel', up);
+      });
+      c.addEventListener('keydown', e => {
+        const step = e.key === 'ArrowRight' ? 1.12 : e.key === 'ArrowLeft' ? 1 / 1.12 : 0; const ds = e.key === 'ArrowUp' ? 0.04 : e.key === 'ArrowDown' ? -0.04 : 0;
+        if (!step && !ds) return; e.preventDefault();
+        if (step) p[k] = clamp(p[k] * step, slot[k][2], slot[k][3]); if (ds && k === 'D') p.S = clamp(p.S + ds, 0, 1); upd(); play();
+      });
+    }
+    upd();
+    return h('div', { class: 'env-wrap' }, svg, read);
+  }
   const tabs = h('div', { class: 'ed-tabs', role: 'group', 'aria-label': 'Sound controls' }, Object.keys(bodies).map(n => h('button', { class: n === edTab ? 'on' : '', 'aria-pressed': n === edTab, onclick: () => { edTab = n; renderEditor(); } }, n)));
-  const mixIn = h('input', { type: 'range', min: 0, max: 100, value: Math.round((p.mix ?? 1) * 100), 'aria-label': 'Nature to instrument', oninput: e => { p.mix = e.target.value / 100; }, onchange: play });
-  const toggle = (label, on, fn) => h('button', { class: 'pill' + (on ? ' on' : ''), 'aria-pressed': on, onclick: e => { const v = fn(); e.currentTarget.classList.toggle('on', v); e.currentTarget.setAttribute('aria-pressed', v); } }, label);
+  const mixIn = h('input', { type: 'range', min: 0, max: 100, value: Math.round((p.mix ?? 1) * 100), 'aria-label': 'Nature to instrument', title: 'Left keeps the recording as nature made it, right shapes it into an instrument', oninput: e => { p.mix = e.target.value / 100; }, onchange: play });
+  const toggle = (icon, label, tip, on, fn) => { const b = h('button', { class: 'icb' + (on ? ' on' : ''), 'aria-label': label, 'aria-pressed': on, title: tip, onclick: e => { const v = fn(); e.currentTarget.classList.toggle('on', v); e.currentTarget.setAttribute('aria-pressed', v); } }); b.append(ico(icon)); return b; };
+  const saveB = h('button', { class: 'icb', 'aria-label': 'Save patch', title: 'Save this sound with your edits to the Library', onclick: e => { const b = e.currentTarget; savePatch(p).then(() => { b.classList.add('on'); b.title = 'Saved to the Library'; }).catch(x => { $('kitStatus').textContent = 'Could not save: ' + x.message; }); } });
+  saveB.append(ico('M6 4h12v16l-6-4-6 4z'));
+  const swapB = h('button', { class: 'icb', 'aria-label': 'Swap sound', title: 'Swap for another sound from near the pin', onclick: () => swapPad(selPad) }); swapB.append(ico('M3 12a9 9 0 0 1 15-6l3 3M21 4v5h-5M21 12a9 9 0 0 1-15 6l-3-3M3 20v-5h5'));
   el.replaceChildren(
-    h('div', { class: 'ed-head' }, h('h3', {}, h('b', {}, p.role.name), ` — ${s.sp.commonName}`),
-      h('button', { class: 'pill', title: 'Replace with another sound from near the pin', onclick: () => swapPad(selPad) }, '↻ Swap')),
-    h('p', { class: 'ed-sub' }, `${s.st?.name || ''}${s.st?.country ? ', ' + s.st.country : ''} · ${ago(s.t)} · SNR ${Math.round(p.ins.snr)} dB`),
+    h('div', { class: 'ed-head' }, h('h3', { title: `${s.st?.name || ''}${s.st?.country ? ', ' + s.st.country : ''} · ${ago(s.t)} · SNR ${Math.round(p.ins.snr)} dB` }, h('b', {}, p.role.name), ` — ${s.sp.commonName}`), swapB),
     cv, tabs,
-    h('div', { class: 'knobs' }, bodies[edTab]()),
+    h('div', { class: 'knobs' + (edTab === 'Shape' ? ' env' : '') }, bodies[edTab]()),
     h('div', { class: 'mix' }, h('span', {}, 'Nature'), mixIn, h('span', {}, 'Instrument')),
     h('div', { class: 'ed-btns' },
-      toggle('Reverse', p.rev, () => { p.rev = !p.rev; play(); return p.rev; }),
-      toggle('Loop', false, () => { if (looping) { clearInterval(looping); looping = null; return false; } play(); looping = setInterval(play, Math.max(300, p.slice.duration * 1000)); return true; }),
-      toggle('Normalize', !p.raw, () => { p.raw = !p.raw; play(); return !p.raw; }),
-      h('span', { class: 'grow' }),
-      h('button', { class: 'pill solid', onclick: e => { const b = e.currentTarget; savePatch(p).then(() => { b.textContent = 'Saved'; }).catch(x => { $('kitStatus').textContent = 'Could not save: ' + x.message; }); } }, 'Save Patch')));
+      toggle('M20 12H7M11 8l-4 4 4 4', 'Reverse', 'Play the sound backwards', p.rev, () => { p.rev = !p.rev; play(); return p.rev; }),
+      toggle('M5 12a7 7 0 0 1 12-5l2 2M19 5v4h-4M19 12a7 7 0 0 1-12 5l-2-2M5 19v-4h4', 'Loop', 'Keep repeating the sound', false, () => { if (looping) { clearInterval(looping); looping = null; return false; } play(); looping = setInterval(play, Math.max(300, p.slice.duration * 1000)); return true; }),
+      toggle('M4 12h3l2-6 3 12 3-9 2 3h3', 'Normalize', 'Even out the loudness', !p.raw, () => { p.raw = !p.raw; play(); return !p.raw; }),
+      h('span', { class: 'grow' }), saveB));
   const draw = () => drawWave(cv, p.buf, { from: Math.max(0, Math.round((p.t0 - 0.1) * p.buf.sampleRate)), to: Math.min(p.buf.length, Math.round((p.t0 + Math.max(0.8, p.slice.duration * 1.2)) * p.buf.sampleRate)), color: '#f2b45a' });
   requestAnimationFrame(draw);
   cv.addEventListener('pointerdown', e => { const r = cv.getBoundingClientRect(), from = Math.max(0, p.t0 - 0.1), span = Math.max(0.9, p.slice.duration * 1.2 + 0.1); p.t0 = Math.max(0, Math.min(p.buf.duration - 0.05, from + (e.clientX - r.left) / r.width * span)); reslice(p); renderPadsMeta(); draw(); play(); });

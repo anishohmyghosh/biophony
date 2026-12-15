@@ -1,18 +1,19 @@
 // The MapLibre globe, its base map and the dimmed data underlays/overlays.
 import { GIBS } from '../core/api.js';
 import { $, h } from '../core/util.js';
+import { LEGENDS } from './legends.js';
 
 const ESRI = 'https://server.arcgisonline.com/ArcGIS/rest/services';
 const isoDay = d => new Date(Date.now() - d * 864e5).toISOString().slice(0, 10);
 const gibs = (layer, time, level, ext = 'png') => `${GIBS}/${layer}/default/${time}/GoogleMapsCompatible_Level${level}/{z}/{y}/{x}.${ext}`;
 // Base layers sit under the stations, dimmed and desaturated so the dots stay readable.
 const BASES = {
-  eco: { url: gibs('MODIS_Combined_L3_IGBP_Land_Cover_Type_Annual', 'default', 8), max: 8, legend: 'MODIS_IGBP_Land_Cover_Type', attr: 'NASA MODIS MCD12Q1 via GIBS' },
-  anthro: { url: gibs('Anthropogenic_Biomes_of_the_World_2001-2006', 'default', 7), max: 7, legend: 'Anthropogenic_Biomes_of_the_World_2001-2006', attr: 'Anthromes v1, Ellis & Ramankutty 2008, NASA SEDAC via GIBS' },
-  ndvi: { url: gibs('MODIS_Terra_NDVI_8Day', 'default', 9), max: 9, legend: 'MODIS_NDVI', attr: 'NASA MODIS via GIBS' },
-  canopy: { url: gibs('GEDI_ISS_L3_Canopy_Height_Mean_RH100_201904-202303', 'default', 7), max: 7, legend: 'GEDI_RH100_Mean_Color_Index', attr: 'NASA GEDI lidar via GIBS' },
+  eco: { url: gibs('MODIS_Combined_L3_IGBP_Land_Cover_Type_Annual', 'default', 8), max: 8, legend: 'eco', attr: 'NASA MODIS MCD12Q1 via GIBS' },
+  anthro: { url: gibs('Anthropogenic_Biomes_of_the_World_2001-2006', 'default', 7), max: 7, legend: 'anthro', attr: 'Anthromes v1, Ellis & Ramankutty 2008, NASA SEDAC via GIBS' },
+  ndvi: { url: gibs('MODIS_Terra_NDVI_8Day', 'default', 9), max: 9, legend: 'ndvi', attr: 'NASA MODIS via GIBS' },
+  canopy: { url: gibs('GEDI_ISS_L3_Canopy_Height_Mean_RH100_201904-202303', 'default', 7), max: 7, legend: 'canopy', attr: 'NASA GEDI lidar via GIBS' },
   night: { url: gibs('VIIRS_Black_Marble', '2016-01-01', 8), max: 8, legend: null, attr: 'NASA Black Marble via GIBS' },
-  foot: { url: gibs('Human_Footprint_1995-2004', 'default', 7), max: 7, legend: 'Human_Footprint_1995-2004', attr: 'Human Footprint v2, WCS & CIESIN via GIBS' },
+  foot: { url: gibs('Human_Footprint_1995-2004', 'default', 7), max: 7, legend: 'foot', attr: 'Human Footprint v2, WCS & CIESIN via GIBS' },
   true: { url: gibs('VIIRS_SNPP_CorrectedReflectance_TrueColor', isoDay(1), 9, 'jpg'), max: 9, legend: null, attr: 'NASA VIIRS via GIBS' },
 };
 const WDPA = 'https://data-gis.unep-wcmc.org/server/rest/services/ProtectedSites/The_World_Database_of_Protected_Areas/MapServer/export?bbox={bbox-epsg-3857}&bboxSR=3857&imageSR=3857&size=256,256&format=png32&transparent=true&f=image';
@@ -70,6 +71,11 @@ export const ready = new Promise(r => map.once('load', r));
 export const src = id => map.getSource(id);
 export const inB = (b, lat, lon) => b.contains([lon, lat]);
 
+function legendParts(d) {
+  const head = h('p', { class: 'lg-head' }, h('b', {}, d.title), h('small', {}, d.src));
+  if (d.classes) return [head, h('ul', { class: 'lg-classes' }, ...d.classes.map(([c, t]) => h('li', {}, h('i', { style: `background:${c}` }), t)))];
+  return [head, h('div', { class: 'lg-ramp', style: `background:linear-gradient(90deg,${d.ramp.join(',')})`, role: 'img', 'aria-label': `${d.title}, ${d.min} to ${d.max}` }), h('p', { class: 'lg-ends' }, h('span', {}, d.min), h('span', {}, d.max))];
+}
 function setBase(k) {
   if (map.getLayer('sat')) map.removeLayer('sat');
   if (map.getSource('sat')) map.removeSource('sat');
@@ -78,7 +84,7 @@ function setBase(k) {
   if (!s) return;
   map.addSource('sat', raster(s.url, s.max, s.attr));
   map.addLayer({ id: 'sat', type: 'raster', source: 'sat', paint: k === 'true' ? { ...DIM, 'raster-opacity': 0.75 } : k === 'night' ? { 'raster-opacity': 0.7, 'raster-saturation': -0.6, 'raster-brightness-max': 0.8 } : DIM }, 'shade');
-  if (s.legend) { lg.append(h('img', { src: `https://gibs.earthdata.nasa.gov/legends/${s.legend}_H.svg`, alt: '', onerror: () => { lg.hidden = true; } })); lg.hidden = false; }
+  if (s.legend && LEGENDS[s.legend]) { lg.append(...legendParts(LEGENDS[s.legend])); lg.hidden = false; }
 }
 document.querySelectorAll('input[name=sat]').forEach(r => r.addEventListener('change', () => ready.then(() => setBase(r.value))));
 const vis = (id, on) => ready.then(() => map.setLayoutProperty(id, 'visibility', on ? 'visible' : 'none'));

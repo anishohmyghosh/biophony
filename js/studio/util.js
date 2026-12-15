@@ -12,9 +12,3 @@ export const hz = v => v >= 1000 ? (v / 1000).toFixed(v >= 10000 ? 0 : 1) + ' kH
 export const NOTE = ['C', 'C♯', 'D', 'E♭', 'E', 'F', 'F♯', 'G', 'A♭', 'A', 'B♭', 'B'];
 export const noteName = m => NOTE[((Math.round(m) % 12) + 12) % 12] + (Math.floor(Math.round(m) / 12) - 1);
 
-// Follow Nature: hits where sounds actually start inside a recording, snapped to the 16 steps.
-export function followSteps(onsets, t0, tx, step, max = 8, steps = 16) {
-  const out = Array(steps).fill(0); let n = 0;
-  for (const o of onsets) { const dt = (o.t - t0) * tx; if (dt < 0 || dt >= step * steps * 4 || n >= max) continue; const j = Math.round(dt / step) % steps; if (!out[j]) { out[j] = j % 4 ? 0.7 : 0.95; n++; } }
-  return out;
-}

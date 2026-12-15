@@ -69,6 +69,14 @@ function refreshInstrument(msg) {
 
 // ---------- the Library ----------
 const bufs = new Map();
+// Quiet recordings were saved with the gain Discover uses to bring them up (up to hundreds); a flat cap of 4 left them silent here.
+// Use the saved gain, but never past full scale, and lift anything still very quiet to a comfortable level.
+function previewGain(a) {
+  const d = bufOf(a).getChannelData(0); let pk = 0; for (let i = 0; i < d.length; i += 3) { const v = Math.abs(d[i]); if (v > pk) pk = v; }
+  if (!pk) return 1;
+  const want = a.data.params ? (a.data.params.ng || 1) * (a.data.params.gain ?? 0.9) : 1;
+  return Math.min(Math.max(want, 0.7 / pk * (pk < 0.15 ? 1 : 0)), 0.9 / pk);
+}
 function bufOf(a) {
   if (!bufs.has(a.id)) {
     const d = a.data, ch = d.ch || [d.pcm], b = new AudioBuffer({ length: ch[0].length, numberOfChannels: ch.length, sampleRate: d.sr });
@@ -177,7 +185,7 @@ function row(a) {
   const thumb = h('span', { class: 'lv-thumb' }, img ? h('img', { src: img, alt: '', loading: 'lazy', onerror: e => e.target.remove() }) : icon(KINDS[a.type][1]));
   const audible = a.type !== 'kit' && a.type !== 'pattern';
   const play = h('button', { class: 'round lv-play', 'aria-label': audible ? 'Preview' : 'Load into the instrument', title: audible ? 'Preview' : 'Load into the instrument' }, '▶');
-  play.addEventListener('click', () => audible ? startMon(play, el, async stop => { audioCtx(); return playBuffer(bufOf(a), { rate: 1 / (a.data.tx || 1), gain: a.data.params ? Math.min(4, (a.data.params.ng || 1) * (a.data.params.gain || 0.9)) : 1, onEnd: stop }); }, a.id).catch(() => { }) : openIn(a));
+  play.addEventListener('click', () => audible ? startMon(play, el, async stop => { audioCtx(); return playBuffer(bufOf(a), { rate: 1 / (a.data.tx || 1), gain: previewGain(a), onEnd: stop }); }, a.id).catch(() => { }) : openIn(a));
   const name = h('h3', { title: 'Double-click to rename', ondblclick: () => rename(a, name) }, a.name);
   const pic = audible ? h('canvas', { class: 'lv-wave', 'data-id': a.id })
     : h('span', { class: 'lv-steps', 'aria-hidden': 'true' }, a.data.pattern.slice(0, 4).flatMap(r => r.map(v => h('i', { class: v ? 'on' : '' }))));

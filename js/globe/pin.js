@@ -15,6 +15,9 @@ hover('stations', f => { const s = stations.get(f.properties.id); return s ? `${
 hover('hydros', f => { const hy = hydros.get(f.properties.id); return hy ? `${hy.a.name} · hydrophone${hy.live === false ? ' · offline' : hy.live ? ' · live' : ''}` : null; });
 hover('grid', f => viewMode === 'grid' ? `Balance ${f.properties.med} · ${SBI_WORD(f.properties.med).toLowerCase()} · ${f.properties.n} station${f.properties.n > 1 ? 's' : ''}` : null);
 map.on('click', e => {
+  // Off the globe the map snaps the click to the nearest edge point; a real hit projects back to where it was clicked.
+  const back = map.project(e.lngLat);
+  if (Math.hypot(back.x - e.point.x, back.y - e.point.y) > 3) return;
   const pad = 6, box = [[e.point.x - pad, e.point.y - pad], [e.point.x + pad, e.point.y + pad]];
   const hy = map.getLayer('hydros') && map.getLayoutProperty('hydros', 'visibility') !== 'none' ? map.queryRenderedFeatures(box, { layers: ['hydros'] })[0] : null;
   if (hy) { const x = hydros.get(hy.properties.id); dropPin(x.lat, x.lon); playHydro(x.id); return; }

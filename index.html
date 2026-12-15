@@ -9,8 +9,8 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;1,400&family=Manrope:wght@400;500;700&display=swap">
 <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@5.6.0/dist/maplibre-gl.css">
-<link rel="stylesheet" href="styles.css?v=9">
-<link rel="stylesheet" href="concept.css">
+<link rel="stylesheet" href="styles.css?v=10">
+<link rel="stylesheet" href="concept.css?v=3">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='14' fill='%230f1d1f'/%3E%3Cpath d='M6 16h3l2-6 3 12 3-9 2 5 2-2h5' stroke='%2378d6c0' stroke-width='2' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
 </head>
 <body>
@@ -27,8 +27,6 @@
   </nav>
   <div class="tools">
     <button class="icb" id="hFav" aria-label="Favourite sounds" title="Favourite sounds"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20s-8-4.7-8-11a4.4 4.4 0 0 1 8-2.5A4.4 4.4 0 0 1 20 9c0 6.3-8 11-8 11z"/></svg></button>
-    <button class="icb" id="hKits" aria-label="Saved kits" title="Saved kits"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4h12v16l-6-4-6 4z"/></svg></button>
-    <button class="icb" id="hLayers" aria-label="Map layers" title="Map layers"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l9 5-9 5-9-5zM3 13l9 5 9-5"/></svg></button>
     <button class="icb" id="openInfo" aria-controls="info" aria-label="Info" title="Info"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 5v14M12 5v14M18 5v14"/></svg></button>
   </div>
 </header>
@@ -36,9 +34,8 @@
 <main class="layout">
   <section class="globe panel" aria-label="Globe of acoustic monitors">
     <form class="find" id="findForm" role="search"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M11 4a7 7 0 1 1 0 14 7 7 0 0 1 0-14zM20 20l-4-4"/></svg><input id="find" type="search" placeholder="Search a place…" aria-label="Search a place"><p class="find-msg" id="findMsg" role="status"></p></form>
-    <div class="orb"><div id="map"></div></div>
-    <details class="layers">
-      <summary>Layers</summary>
+    <div class="orb"><div id="map"></div><details class="layers">
+      <summary class="icb" aria-label="Map layers" title="Map layers"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l9 5-9 5-9-5zM3 13l9 5 9-5"/></svg></summary>
       <div class="ly-body">
         <p class="lh">Stations</p>
         <label><input type="radio" name="view" value="sites" checked> Individual stations</label>
@@ -60,7 +57,8 @@
         <label><input type="checkbox" id="lyShade"> Terrain shading</label>
         <label><input type="checkbox" id="lyMethane"> EMIT methane plumes</label>
       </div>
-    </details>
+    </details></div>
+    
 
     <div class="world">
       <button class="pill" id="habBtn" aria-pressed="false">Habitats</button>
@@ -75,7 +73,7 @@
       <button class="pnext" id="pnext" aria-label="Next clip" title="Next" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l8.5 6L6 18zM16 6h2.2v12H16z" fill="currentColor"/></svg></button>
       <div class="pinfo">
         <p class="ptitle" id="ptitle">Listen</p>
-        <p class="psub" id="psub">Press play for a tour of the sites in view, or drop a pin</p>
+        <p class="psub" id="psub">Press play for a tour of the locations in view, or drop a pin</p>
       </div>
       <div class="spec"><canvas id="spec"></canvas><div class="ticks" id="ticks"></div></div>
       <label class="pvol"><span class="sr">Volume</span><input type="range" id="vol" min="0" max="1" step="0.01" value="0.8"></label>
@@ -108,17 +106,9 @@
       <div class="panel fk">
         <div class="fk-head">
           <h2><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19C5 10 11 5 20 4c0 9-5 15-13 15M5 19c3-5 6-7 10-10"/></svg>Field Kit</h2><p class="fk-sub" id="fkSub">8 sounds from nearby recordings</p><span class="grow"></span>
-          <button class="pill" id="kNew"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h4l10 10h4M3 17h4l3-3M14 10l3-3h4M18 4l3 3-3 3M18 14l3 3-3 3"/></svg>Regenerate Unlocked</button>
-          <button class="pill" id="kSaveKit"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4h12v16l-6-4-6 4z"/></svg>Save Kit</button>
-          <details class="pop right"><summary class="more" aria-label="More">•••</summary>
-            <div class="menu">
-              <div class="seg sm" id="pinN" role="group" aria-label="How many mics"><span>Mics</span><button data-n="0" class="on" aria-pressed="true">Auto</button><button data-n="6" aria-pressed="false">6</button><button data-n="12" aria-pressed="false">12</button><button data-n="24" aria-pressed="false">24</button><button data-n="48" aria-pressed="false">48</button></div>
-              <label>Style <select id="kStyle"><option>House</option><option>Boom bap</option><option>Breakbeat</option><option>Techno</option><option>Dembow</option><option>Dawn chorus</option></select></label>
-              <label>Key <select id="kRoot" aria-label="Key root"></select><b id="kKeyNow"></b> <select id="kScale" aria-label="Scale"></select></label>
-              <button class="pill" id="kClear">Clear pattern</button>
-              <div class="st-tabs" role="tablist"><button role="tab" class="st-tab on" data-t="kit" aria-selected="true">Kit</button><button role="tab" class="st-tab" data-t="lib" aria-selected="false">Browse sounds</button><button role="tab" class="st-tab" data-t="rec" aria-selected="false">Record ambience</button></div>
-            </div>
-          </details>
+          <button class="icb" id="kNew" aria-label="New kit" title="New kit: replace every sound that isn't locked"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h4l10 10h4M3 17h4l3-3M14 10l3-3h4M18 4l3 3-3 3M18 14l3 3-3 3"/></svg></button>
+          <button class="icb" id="kSaveKit" aria-label="Save kit" title="Save this kit to your Library"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4h12v16l-6-4-6 4z"/></svg></button>
+          <div class="st-tabs-hold" hidden><div class="st-tabs" role="tablist"><button role="tab" class="st-tab on" data-t="kit" aria-selected="true">Kit</button><button role="tab" class="st-tab" data-t="lib" aria-selected="false">Browse sounds</button><button role="tab" class="st-tab" data-t="rec" aria-selected="false">Record ambience</button></div></div>
         </div>
         <progress id="kitProg" max="1" aria-label="Loading sounds"></progress>
         <p class="st-status" id="kitStatus" role="status"></p>
@@ -131,14 +121,8 @@
           <button class="round" id="kRestart" aria-label="Restart from step 1" title="Restart from step 1"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12a7 7 0 0 1 12-5l2 2M19 5v4h-4M19 12a7 7 0 0 1-12 5l-2-2M5 19v-4h4"/></svg></button>
           <details class="pop"><summary class="pill"><output id="kBpmV">96</output> BPM ⌄</summary><div class="menu"><input type="range" id="kBpm" min="60" max="180" value="96" aria-label="Tempo"></div></details>
           <details class="pop"><summary class="pill">Swing <output id="kSwingV">12%</output> ⌄</summary><div class="menu"><input type="range" id="kSwing" min="0" max="45" value="12" aria-label="Swing"></div></details>
-          <span class="rule"></span>
-          <button class="pill glow" id="kFollow" title="Build the pattern from the timing inside each recording"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19C5 10 11 5 20 4c0 9-5 15-13 15M5 19c3-5 6-7 10-10"/></svg>Follow Nature</button>
-          <button class="pill" id="kGen"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l2 6 6 2-6 2-2 6-2-6-6-2 6-2z"/></svg>Generate Pattern</button>
-          <button class="pill" id="kMut">Variation</button>
-          <button class="pill" id="kHuman">Humanize</button>
-          <span class="rule"></span><span class="grow"></span>
-          <button class="pill" id="kSavePat"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4h12v16l-6-4-6 4z"/></svg>Save Pattern</button>
-          <details class="pop right"><summary class="pill"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v12M7 11l5 5 5-5M5 20h14"/></svg>Export ⌄</summary><div class="menu"><button class="pill" id="kKit">Kit (.zip)</button><button class="pill" id="kLoop">4-bar loop (.wav)</button><button class="pill" id="kMidi">Pattern (.mid)</button></div></details>
+          
+          <button class="icb" id="kGen" aria-label="Generate pattern" title="Generate a new pattern for this kit"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l2 6 6 2-6 2-2 6-2-6-6-2 6-2z"/></svg></button><button class="icb" id="kMut" aria-label="Variation" title="Vary the current pattern a little"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h4l10 10h4M3 17h4l3-3M14 10l3-3h4"/></svg></button><button class="icb" id="kHuman" aria-label="Humanize" title="Loosen the timing and velocity a touch"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12c2-6 4-6 6 0s4 6 6 0 4-6 6 0"/></svg></button><span class="grow"></span><details class="pop right"><summary class="icb" aria-label="Pattern settings" title="Style, key, number of mics"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h2M10 17h10M14 4v6M6 14v6"/></svg></summary><div class="menu"><div class="seg sm" id="pinN" role="group" aria-label="How many mics"><span>Mics</span><button data-n="0" class="on" aria-pressed="true">Auto</button><button data-n="6" aria-pressed="false">6</button><button data-n="12" aria-pressed="false">12</button><button data-n="24" aria-pressed="false">24</button><button data-n="48" aria-pressed="false">48</button></div><label>Style <select id="kStyle"><option>House</option><option>Boom bap</option><option>Breakbeat</option><option>Techno</option><option>Dembow</option><option>Dawn chorus</option></select></label><label>Key <select id="kRoot" aria-label="Key root"></select><b id="kKeyNow"></b> <select id="kScale" aria-label="Scale"></select></label><button class="pill" id="kClear">Clear pattern</button></div></details><button class="icb" id="kSavePat" aria-label="Save pattern" title="Save this pattern to your Library"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4h12v16l-6-4-6 4z"/></svg></button><details class="pop right"><summary class="icb" aria-label="Export" title="Export"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v12M7 11l5 5 5-5M5 20h14"/></svg></summary><div class="menu"><button class="pill" id="kKit">Kit (.zip)</button><button class="pill" id="kLoop">4-bar loop (.wav)</button><button class="pill" id="kMidi">Pattern (.mid)</button></div></details>
         </div>
         <div class="seq" id="seq"></div>
         <div class="mtr" hidden><canvas id="meter"></canvas><output id="meterV">–∞</output></div>
@@ -202,7 +186,7 @@
   <aside class="panel">
     <div class="tabs" role="tablist">
       <button role="tab" class="tab on" data-t="balance" aria-selected="true">Balance</button>
-      <button role="tab" class="tab" data-t="site" aria-selected="false">Site</button>
+      <button role="tab" class="tab" data-t="site" aria-selected="false">Location</button>
       <button role="tab" class="tab" data-t="about" aria-selected="false">About</button>
       <button class="tab-x" id="infoClose" aria-label="Close">✕</button>
     </div>
@@ -232,7 +216,7 @@
         <li><strong>Human footprint</strong>: WCS &amp; CIESIN (Sanderson et al. 2002). Combined pressure from population, land use, roads and lights.</li>
         <li><strong>Protected areas</strong>: the World Database on Protected Areas (UNEP-WCMC &amp; IUCN).</li>
         <li><strong>Terrain shading</strong>: Esri hillshade. Valleys and ridges shape how sound travels.</li>
-        <li><strong>EMIT</strong> (imaging spectrometer on the ISS, 285 bands, 60 m): scenes over each site, and methane plume detections.</li>
+        <li><strong>EMIT</strong> (imaging spectrometer on the ISS, 285 bands, 60 m): scenes over each location, and methane plume detections.</li>
       </ul>
       <p>Google's AlphaEarth satellite embeddings would be a great fit, but they are only served through Earth Engine, which needs an account, so they are left out.</p>
       <h3>The balance index</h3>
@@ -243,7 +227,7 @@
         <li><strong>Taxonomic breadth, 15%</strong>: whether insects, frogs, bats or mammals are heard alongside birds. Full marks at three groups.</li>
       </ul>
       <p>Stations with fewer than 30 recognitions or 3 species are left out. <strong>Sample coverage</strong> (Chao &amp; Jost 2012) and <strong>Chao1</strong> estimated richness (Chao 1984, 1987) show how complete each sample is. The map grid and regions use the median of their stations.</p>
-      <h3>Site health</h3>
+      <h3>Location health</h3>
       <p>Opening a station adds three more measurements and combines them with the balance index:</p>
       <ul>
         <li><strong>Soundscape</strong>: from the station's recent audio, the Normalized Difference Soundscape Index, NDSI (Kasten et al. 2012): biophony (2–11 kHz) against anthrophony (1–2 kHz), the band where traffic and machinery sit. Also shown: Acoustic Diversity Index (Villanueva-Rivera et al. 2011) and acoustic entropy H (Sueur et al. 2008).</li>
@@ -274,12 +258,13 @@
       <p>Every recording is checked in your browser before you hear it: the signal-to-noise ratio in the band where the call is strongest (loud frames in the detection window against quiet frames outside it), plus peak and RMS level. Near-silent and very noisy clips are hidden, and the rest play levelled to the same loudness. For kits, each sound is also measured for <em>tonality</em>: how far its strongest spectral peak rises above the rest, at what frequency, and how much that pitch wanders. Steady whistles become the tuned voices, retuned into one key chosen to need the least correction; broadband, fast-attack sounds become drums.</p>
       <h3>Credits</h3>
       <p class="small">Data: <a href="https://www.birdweather.com" target="_blank" rel="noopener">BirdWeather</a> &amp; <a href="https://birdnet.cornell.edu" target="_blank" rel="noopener">BirdNET</a> (K. Lisa Yang Center, Cornell Lab of Ornithology / TU Chemnitz), <a href="https://www.orcasound.net" target="_blank" rel="noopener">Orcasound</a>, NASA <a href="https://earth.jpl.nasa.gov/emit/" target="_blank" rel="noopener">EMIT</a> via <a href="https://lpdaac.usgs.gov" target="_blank" rel="noopener">LP DAAC</a> &amp; CMR, NASA <a href="https://nasa-gibs.github.io/gibs-api-docs/" target="_blank" rel="noopener">GIBS</a>, MODIS via <a href="https://modis.ornl.gov" target="_blank" rel="noopener">ORNL DAAC</a>, protected areas from <a href="https://www.protectedplanet.net" target="_blank" rel="noopener">Protected Planet</a> (UNEP-WCMC &amp; IUCN). Basemap © Esri, HERE, Garmin, OpenStreetMap contributors. Made by <a href="https://anishohmyghosh.github.io/website/" target="_blank" rel="noopener">Anish Ghosh</a>.</p>
+      <p class="small"><a href="https://anishohmyghosh.github.io/website/post/biophony/" target="_blank" rel="noopener">Read the full write-up on the blog →</a></p>
     </div>
   </aside>
 </div>
 
 <script src="https://unpkg.com/maplibre-gl@5.6.0/dist/maplibre-gl.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/hls.js@1.5.13/dist/hls.min.js"></script>
-<script type="module" src="js/main.js?v=7"></script>
+<script type="module" src="js/main.js?v=8"></script>
 </body>
 </html>

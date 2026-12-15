@@ -121,7 +121,7 @@ export async function openStation(id) {
     const score = have.length ? Math.round(have.reduce((a, b) => a + b, 0) / have.length) : null;
     healthBox.replaceChildren(
       h('div', { class: 'hero-row' }, h('span', { class: 'hero-n' }, score ?? '–'), h('div', {}, h('p', { class: 'hero-w' }, score != null ? SBI_WORD(score) : 'Not enough data'),
-        h('p', { class: 'hero-s' }, `Site health · ${have.length} of 3 measures${pending ? ', more loading…' : ''}`))),
+        h('p', { class: 'hero-s' }, `Location health · ${have.length} of 3 measures${pending ? ', more loading…' : ''}`))),
       score != null ? meter(score) : null, score != null ? meterScale() : null,
       h('div', { class: 'pillars' },
         bar('Biodiversity', pillars.bio, pillars.bio != null ? String(pillars.bio) : 'too little data', 'Soundscape Balance Index from 24 h of recognitions'),
@@ -136,7 +136,7 @@ export async function openStation(id) {
     h('div', { class: 'site-head' }, h('h2', {}, s.name),
       h('p', {}, [s.location, s.country].filter(Boolean).join(', ') || `${s.coords.lat.toFixed(2)}, ${s.coords.lon.toFixed(2)}`, ' · BirdWeather ', s.type === 'puc' ? 'PUC' : s.type, ' · last heard ', h('time', { 'data-t': s.latestDetectionAt }, ago(s.latestDetectionAt)))),
     h('div', { class: 'row' }, dets.length ? h('button', { class: 'btn', onclick: () => setPlaylist(dets.map(n => clipItem(n, s)), 'station') }, '▶ Play recent clips') : null),
-    h('div', { class: 'sec' }, h('h3', {}, 'Site health', h('small', {}, 'sound + vegetation')), healthBox),
+    h('div', { class: 'sec' }, h('h3', {}, 'Location health', h('small', {}, 'sound + vegetation')), healthBox),
     h('div', { class: 'sec' }, h('h3', {}, 'Biodiversity', h('small', {}, `${fmt(s.counts?.detections)} recognitions, 24 h`)),
       bal ? h('div', { class: 'pillars' },
         bar('Diversity', Math.round(bal.D * 100), `${Math.round(bal.D * 100)}th pct`, `Hill q1 percentile among ${bal.ref.n} stations within ${bal.ref.span}° latitude band`),
@@ -240,7 +240,7 @@ function granule(e) {
 function emitSection(lat, lon, tok) {
   const box = h('div', { class: 'sec' }, h('h3', {}, 'EMIT from orbit', h('small', {}, 'NASA imaging spectrometer on the ISS')));
   if (Math.abs(lat) > 52) { box.append(h('p', { class: 'note' }, 'Outside EMIT coverage. The ISS orbit only reaches about 52° north and south.')); return box; }
-  const body = h('div', {}, h('p', { class: 'note' }, 'Searching NASA CMR for EMIT scenes over this site…'));
+  const body = h('div', {}, h('p', { class: 'note' }, 'Searching NASA CMR for EMIT scenes over this location…'));
   box.append(body);
   (async () => {
     try {
@@ -274,7 +274,7 @@ function emitSection(lat, lon, tok) {
       });
       const best = scenes.reduce((a, g) => (g.cloud ?? 100) < (a.cloud ?? 100) ? g : a, scenes[0]);
       body.replaceChildren(
-        h('p', { class: 'note' }, `${scenes.length === 8 ? '8+' : scenes.length} recent scenes cover this site. Clearest: ${new Date(best.t).toLocaleDateString()} (${best.cloud ?? '?'}% cloud). `,
+        h('p', { class: 'note' }, `${scenes.length === 8 ? '8+' : scenes.length} recent scenes cover this location. Clearest: ${new Date(best.t).toLocaleDateString()} (${best.cloud ?? '?'}% cloud). `,
           nPlm ? `${nPlm} EMIT methane plume detection${nPlm > 1 ? 's' : ''} within ~100 km.` : 'No EMIT methane plumes detected within ~100 km.'),
         h('div', { style: 'margin-top:8px' }, list), preview);
     } catch (e) { if (tok === siteToken) body.replaceChildren(h('p', { class: 'note' }, 'Could not reach NASA CMR right now.')); }

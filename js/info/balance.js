@@ -83,7 +83,7 @@ export function renderBalance() {
       h('div', { class: 'metrics m4' },
         comp('effective species', median(inView.map(s => hill1(s.m))).toFixed(1), 'Median Hill number q=1, exp(H′)'),
         comp('evenness J′', median(inView.map(s => pielou(s.m))).toFixed(2), 'Median Pielou evenness'),
-        comp('multi-taxa sites', Math.round(100 * inView.filter(s => nGroups(s.m) > 1).length / inView.length) + '%', 'Share of stations also hearing insects, frogs, bats or mammals'),
+        comp('multi-taxa locations', Math.round(100 * inView.filter(s => nGroups(s.m) > 1).length / inView.length) + '%', 'Share of stations also hearing insects, frogs, bats or mammals'),
         comp('sample coverage', Math.round(100 * median(inView.map(s => coverage(s.m)))) + '%', 'Median sample coverage (Chao & Jost 2012)')),
       rows.length ? h('div', { class: 'sec' }, h('h3', {}, `By ${level}`, h('small', {}, 'median and middle half')),
         h('ul', { class: 'regions' }, rows.map(r => h('li', {}, h('button', { onclick: () => flyToStations(r.a) },
